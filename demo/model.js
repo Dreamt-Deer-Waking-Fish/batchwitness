@@ -1,6 +1,39 @@
 // All judgments and query matches come from the compiled MoonBit library.
 // The view manages only immutable copies, experiment context and labels.
+function fraction(part, whole) {
+  const d = BigInt(whole), n = BigInt(part)
+  if (n < 0n || n > d) throw Error('invalid_fraction')
+  if (!d) return null
+  if (!n) return '0%'
+  if (n === d) return '100%'
+  // Round to the nearest basis point, preserving strict endpoints.
+  const scaled = n * 10000n
+  if (scaled < d) return '<0.01%'
+  if (scaled > 9999n * d) return '>99.99%'
+  const basis = (scaled + d / 2n) / d
+  const digits = String(basis % 100n).padStart(2,'0').replace(/0+$/,'')
+  const approx = scaled % d ? '≈' : ''
+  return approx + String(basis / 100n) + (digits ? '.' + digits : '') + '%'
+}
+
+function sizeSummary(scope, size) {
+  if (!Number.isInteger(size) || size < 1 || size > 8) throw Error('invalid_size')
+  const s = scope.bySize[size - 1]
+  const old = String(BigInt(s.kept) + BigInt(s.lost))
+  const next = String(BigInt(s.kept) + BigInt(s.gained))
+  return {s, old, next, lostShare:fraction(s.lost, old), gainedShare:fraction(s.gained, next)}
+}
+
 function makeSession(engine, samples, digest) {
+  // All inputs to seal are bounded, acyclic JSON. Immutable snapshots may
+  // safely share an unchanged subtree with the original document.
+  const seal = value => {
+    if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+      for (const item of Object.values(value)) seal(item)
+      Object.freeze(value)
+    }
+    return value
+  }
   const labels = {
     first: ['入门 · 三件工具', 'Start · Three tools',
       '合成示例。每对工具都能找到一行，三件放在一起就不同了。',
@@ -30,30 +63,38 @@ function makeSession(engine, samples, digest) {
       '自行提供的清单。标识符按原样比较。切换示例将丢弃这份临时输入。',
       'Local manifest. All tokens are literal. Switching to a fixture discards this temporary input.']
   }
-  const keys = Object.keys(samples)
+  seal(labels)
+  const keys = seal(Object.keys(samples))
   if (!labels.custom || keys.length !== 8 ||
       Object.keys(labels).some(k => k !== 'custom' && !keys.includes(k))) throw Error('fixture set')
-  const unpack = raw => {
+  let state
+  const view = (key, original, reversed, raw, patches) => {
     const report = JSON.parse(engine.audit(raw))
     if (report.status !== 'ok') throw Error(report.code || 'engine_error')
-    return { input: JSON.parse(raw), report }
-  }
-  let state
-  const view = (key, original, reversed, input, patches) => {
-    const raw = JSON.stringify(input)
-    const {report} = unpack(raw)
+    const input = JSON.parse(raw)
+    const impact = JSON.parse(engine.impact(raw))
+    validateImpact(impact, input)
+    // Both reports share the same witness serializer and the same raw bytes.
+    if (report.domain !== impact.domain || report.semantics !== impact.semantics ||
+        report.format !== 'batchwitness/report/1' || report.witnessesVerified !== true ||
+        report.placementChecked !== true || ['lost','gained'].some(key =>
+          JSON.stringify(report[key]) !== JSON.stringify(impact.full[key]))) {
+      throw Error('impact_disagreement')
+    }
+    if (!validateAudit(report, input)) throw Error('audit_contract')
     const names = [...new Set([...input.before, ...input.after].flatMap(r => r.items))].sort()
-    return { key, original, reversed, input, patches, raw, report, names }
+    return seal({ key, original:original ?? input, reversed, input, patches, raw, report, impact, names })
   }
   function choose(key, draft) {
     if (key !== 'custom' && !keys.includes(key)) throw Error('fixture')
-    const original = key === 'custom' ? unpack(draft).input : samples[key]
-    state = view(key, original, false, original, null)
+    const raw = key === 'custom' ? draft : JSON.stringify(samples[key])
+    if (typeof raw !== 'string') throw Error('invalid_json')
+    state = view(key, null, false, raw, null)
   }
   function reverse() {
     const {input, key, reversed, original, patches} = state
     const flipped = { ...input, before: input.after, after: input.before }
-    state = view(key, original, !reversed, flipped, patches)
+    state = view(key, original, !reversed, JSON.stringify(flipped), patches)
   }
   function apply() {
     const { key, reversed, original, input, report } = state
@@ -74,7 +115,7 @@ function makeSession(engine, samples, digest) {
     }
     const patches = { side: reversed ? 'original_before' : 'original_after',
       normalization:'unique_sorted_items_both_sides', edits }
-    const next = view(key, original, reversed, {...input,before,after}, patches)
+    const next = view(key, original, reversed, JSON.stringify({...input,before,after}), patches)
     if (next.report.lost || next.report.restoration.additions !== 0) throw Error('replay_failed')
     state = next
   }
@@ -116,8 +157,11 @@ function makeSession(engine, samples, digest) {
     }))
   }
   function reset() {
-    state = view(state.key, state.original, false, state.original, null)
+    state = view(state.key, state.original, false, JSON.stringify(state.original), null)
+  }
+  function impactSnapshot() {
+    return JSON.parse(JSON.stringify(state.impact))
   }
   choose('first')
-  return { keys, labels, get state() { return state }, choose, reverse, apply, match, snapshot, reset }
+  return Object.freeze({ keys, labels, get state() { return state }, choose, reverse, apply, match, snapshot, impactSnapshot, reset })
 }

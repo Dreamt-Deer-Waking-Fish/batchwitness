@@ -5,6 +5,8 @@ let en = false
 let chosen = []
 let rawPage = 0
 let limit = 12
+let lastError = ''
+let cancelled = false
 const say = (cn, english) => en ? english : cn
 function el(tag, text, cls) {
   const item = document.createElement(tag)
@@ -30,30 +32,38 @@ function pills(values) {
   return div
 }
 function resetView(preserve = null) {
-  const r = session.state.report
-  chosen = [...(preserve || r.lost?.request || r.gained?.request || [])]
+  if (preserve) exampleSource = 'replay'
+  chosen = preserve ? [...preserve] : beginExample()
+  lastError = ''
+  cancelled = false
   $('find').value = ''
+  $('chooser').open = false
+  $('totals').open = false
   $('details').open = false
   rawPage = 0
   limit = 12
   render()
 }
 function showError(code) {
-  $('notice').hidden = false
-  $('notice').textContent = say('操作未完成，原始数据保留。','Operation failed. Original data retained. ') + code
+  lastError = code || 'engine_error'
+  render()
 }
-function chooseNames(values) {
+function chooseNames(values, source = null) {
+  exampleSource = source
   chosen = [...values].sort()
   updateQuery()
   if ($('details').open && rawPage === 3) renderRaw()
 }
-function toggle(token) {
+function toggle(token, quick = false) {
   const prev = document.activeElement
   chooseNames(chosen.includes(token) ? chosen.filter(v => v !== token) : [...chosen,token])
+  if (session.state.key === 'first' && chosen.length) setSize(chosen.length)
+  if (quick) return
   if (prev?.tagName === 'BUTTON') {
     const next = [...document.querySelectorAll('.chips button')].find(b => b.title === token)
     if (next) next.focus({preventScroll:true})
-    else $('find').focus({preventScroll:true})
+    else if ($('chooser').open) $('find').focus({preventScroll:true})
+    else $('findLabel').focus({preventScroll:true})
   }
 }
 function chip(token) {
@@ -116,8 +126,7 @@ function renderTable(hits) {
         for (const x of chosen) {
           const yes = items.has(x)
           const td = el('td', undefined, 'cell ' + (yes?'yes':'no'))
-          td.append(el('span',yes ? '✓' : '−'))
-          td.setAttribute('aria-label',yes ? say('有','Listed'):say('缺','Missing'))
+          showCell(td,yes,i,r.id,x)
           tr.append(td)
         }
       } else tr.append(el('td', (chosen.length - missing.length) + ' / ' + chosen.length, 'cell'))
@@ -130,6 +139,7 @@ function renderTable(hits) {
 function updateQuery() {
   const {names} = session.state
   const small = names.length <= 8
+  selectedKind()
   $('chooser').hidden = small
   $('selected').replaceChildren(...(small ? names : chosen).map(chip))
   if (!small) filterNames()
@@ -138,6 +148,7 @@ function updateQuery() {
   const result = $('answer')
   $('clear').disabled = !chosen.length
   const hits = session.match(chosen)
+  quickProof(hits)
   if (hits === null) {
     result.className = ''
     result.replaceChildren(el('b',names.length ?
@@ -173,7 +184,11 @@ function renderAudit() {
     const div = el('div',undefined,'wit')
     const strip = el('div',undefined,'strip')
     strip.append(el('h3',kind === 'lost' ? say('最短失效请求','Shortest loss') : say('最短新增请求','Shortest gain')))
-    if (claim) strip.append(btn(say('检查这组','Inspect'),() => chooseNames(claim.request),'quiet'))
+    if (claim) strip.append(btn(say('检查这组','Inspect'),() => {
+      population = 'full'
+      setSize(claim.request.length)
+      inspectNames(claim.request)
+    },'quiet'))
     div.append(strip)
     if (claim) {
       div.append(pills(claim.request))
@@ -202,20 +217,20 @@ function renderAudit() {
       $('patch').append(part)
     }
   }
-  $('warning').textContent = patches ? say('副本可能出现原清单没有的组合。交换方向保留副本。复原将重置方向与补项。',
-    'The copy may allow new combinations. Reverse keeps it. Reset clears edits and restores original direction.') :
+  $('warning').textContent = patches ? say('副本可能改变共同名称和可用组合。交换方向保留副本。复原将重置方向与补项。',
+    'The copy may change shared names and available combinations. Reverse keeps it. Reset clears edits and restores original direction.') :
     say('仅比较清单。补项可能引入新组合，不代表有可用软件。','Inventory only. Additions may enable new requests. No installation is implied.')
 }
 function renderRaw() {
-  const { original, input, report } = session.state
-  const titles = en ? ['Original input','Working copy','Current report','Export preview'] :
-    ['原始清单','当前比较输入','当前报告','导出预览']
+  const { original, input, report, impact } = session.state
+  const titles = en ? ['Original input','Working copy','Audit','Experiment','Counts'] :
+    ['原始清单','当前比较输入','审计报告','实验导出','统计报告']
   $('rawNav').replaceChildren(...titles.map((text,i)=>{
     const b = btn(text,()=>{rawPage=i;renderRaw()})
     b.setAttribute('aria-pressed',String(i===rawPage))
     return b
   }))
-  const rawValue = rawPage===3 ? session.snapshot(chosen) : [original,input,report][rawPage]
+  const rawValue = rawPage===3 ? session.snapshot(chosen) : [original,input,report,null,impact][rawPage]
   $('raw').textContent = pretty(rawValue)
 }
 function render() {
@@ -223,26 +238,38 @@ function render() {
   const desc = session.labels[key]
   const rawN = [...input.before, ...input.after].reduce((n,r) => n + r.items.length - new Set(r.items).size,0)
   document.documentElement.lang = en ? 'en' : 'zh-CN'
-  document.title = say('BatchWitness · 同行检查','BatchWitness · One-row audit')
+  document.title = say('BatchWitness · 组合兼容性','BatchWitness · Combination audit')
+  const story = !patches && !reversed ? {
+    first:[['三件工具，少了一种组合。','Three tools. One missing combination.'],
+      ['旧表一行就能集齐。新表任意两件都能找到同一行，三件却不行。','One old row fits all three. Every pair still fits a new row, but the trio does not.']],
+    'runner-day':[['名字还在，哪些搭配失效了？','Still listed. Still together?'],
+      ['只看两边都出现的工具版本，找出哪些搭配再也找不到同一行。','Look for splits among tool versions that still appear on both sides.']],
+    'wheel-broad':[['六百多万种三项组合，新增了哪一组？','One new trio in over six million.'],
+      ['两边都有同样的包名。比较文件名记录，找出新表里首次能在同一行出现的三件套。','Both inventories list the same package names. Which trio first shares a row under the broader filename tags?']]
+  }[key] : null
   const labels = {
     offline:['离线运行','Offline'],language:['English','中文'],open:['自定义清单','Edit input'],
-    export:['导出实验 ↓','Export ↓'],kicker:['01  /  清单兼容性实验','01  /  INVENTORY LAB'],
-    title:['哪一行能同时满足所有条件？','Which row fits the whole request?'],
-    summary:['同一行必须具备选中的每一项。试着取消一个条件，再把它加回来。',
-      'One row must include everything you select. Remove a requirement, then add it back.'],
-    caseLabel:['比较范围','Example and scope'], flip:['⇄ 交换方向','⇄ Reverse'],reset:['↺ 复原','↺ Reset'],
+    export:['导出全表实验 ↓','Full experiment ↓'],kicker:['MOONBIT  /  清单兼容性实验','MOONBIT  /  INVENTORY LAB'],
+    title:story?.[0] || ['哪些组合能在同一行满足？','Which combinations fit one row?'],
+    summary:story?.[1] || ['单项都能找到，不代表能在同一行集齐。选中一组，逐行检查缺了什么。',
+      'A request fits only when a single row includes every name. Choose a group to see the gaps.'],
+    caseLabel:['选择清单','Choose an input'], flip:['⇄ 交换方向','⇄ Reverse'],reset:['↺ 复原','↺ Reset'],
+    startCase:['三件工具','Three tools'],runnerCase:['Ubuntu 双项','Ubuntu pairs'],wheelCase:['Prefect 三项','Prefect trios'],
     question:['试一组条件','Try a request'],clear:['清空选择','Clear'],
-    findLabel:['在所有名称中添加条件','Add requirements from all names'],
-    change:patches ? ['模拟副本比较','Simulated comparison'] : ['全表比较','Full comparison'],
+    findLabel:['搜索并添加其他名称','Search and add more names'],
+    change:patches ? ['全表比较 · 模拟副本','Full comparison · simulation'] : ['全表比较','Full comparison'],
     plan:['保留全部来源请求','Preserve all source requests'],
     rawTitle:['核对原件、当前输入和完整报告','Inspect original, current input and full report'],
     foot:['仅核对独立、可自由组合的非空请求。不会上传清单。','Independent, nonempty requests only. Inventories stay in this page.'],
     editTitle:['在本机比较自己的清单','Compare a local manifest'],close:['取消','Cancel'],
     editHelp:['下方为原始清单。载入将另开本地实验，清除模拟和方向。格式为 batchwitness/1 JSON。每侧最多 8 行，每行 0–4,096 项，名称为 1–128 个可见 ASCII 字符，不含空格。此页面不保存输入。',
       'This is the original input. Loading starts a local experiment and resets direction and simulation. Use batchwitness/1 JSON. Up to 8 rows per side and 0–4,096 items per row. Use 1–128 printable ASCII characters without spaces. No persistence.'],
-    review:['检查并载入','Validate and load']
+    review:['检查并载入','Validate and load'],acknowledge:['知道了','Dismiss']
   }
   for (const [id,pair] of Object.entries(labels)) $(id).textContent = pair[Number(en)]
+  document.querySelectorAll('.stories button').forEach(b=>{
+    b.setAttribute('aria-pressed',String(!patches && !reversed && b.dataset.case === key))
+  })
   $('hash').textContent = 'MoonBit → JS   /   SHA-256 ' + digest.slice(0,12)
   $('hash').title = digest
   $('find').placeholder = say('按名称搜索…','Search names…')
@@ -254,20 +281,30 @@ function render() {
   }))
   $('case').value = key
   $('scopeTitle').textContent = desc[Number(en)]
-  $('scopeBody').textContent = desc[2+Number(en)] + say(
+  const provenance = {
+    first:['合成示例。每个工具名是一个独立条件。','Synthetic inventory. Each tool name is one independent requirement.'],
+    'runner-day':['Ubuntu 镜像文档 · 2026-11-27 · 五个栏目，比较当天更新前后。显示时解码名称，下载保留原标识。','Ubuntu image documents, 27 Nov 2026. Five sections before and after the updates. Downloads keep the encoded names.'],
+    'wheel-broad':['Prefect 两份锁文件，按各自版本及 wheel 文件名比较。不验证安装。','Two Prefect locks, using filenames at each lock’s versions. No installation test.']
+  }
+  $('scopeBody').textContent = (provenance[key]?.[Number(en)] ?? desc[2+Number(en)]) + say(
     ' 共 ' + names.length + ' 种标识，行内重复 ' + rawN + ' 次。',
     ' Distinct tokens: ' + names.length + '. Within-row duplicates: ' + rawN + '.')
   const info = []
+  if (cancelled) info.push(say('已取消导入，仍显示并导出上一次成功载入的清单。','Import cancelled. The view and downloads still use the last successful input.'))
+  if (lastError) info.push(say('操作未完成。当前视图和导出仍使用上一次成功载入的清单。 ',
+    'Operation failed. The view and downloads still use the last successful input. ') + lastError)
   if (reversed) info.push(say('反向比较，原新表 → 原旧表。','Reverse direction, original new → original old.'))
   if (patches) {
     const count = patches.edits.reduce((n,s)=>n+s.add.length,0)
     const old = patches.side === 'original_before'
     const role = old !== reversed ? say('来源','source') : say('目标','target')
-    info.push(say('模拟中 · 在'+(old?'原旧表':'原新表')+'的副本上增加了 '+count+' 格。本次'+role+'是副本，可能产生原表没有的组合。复原后查看原始差异。',
-      'Simulation · Added '+count+(count===1?' cell':' cells')+' to a copy of the '+(old?'old':'new')+' table. The simulated '+role+' may allow new combinations. Reset to compare originals.'))
+    info.push(say('模拟中 · 在'+(old?'原旧表':'原新表')+'的副本上增加了 '+count+' 格（＋）。本次'+role+'是副本，可能产生原表没有的组合。复原后查看原始差异。',
+      'Simulation · Added '+count+(count===1?' cell':' cells')+' (+) to a copy of the '+(old?'old':'new')+' table. The simulated '+role+' may allow new combinations. Reset to compare originals.'))
   }
   $('notice').hidden = !info.length
-  $('notice').textContent = info.join(' ')
+  $('noticeText').textContent = info.join(' ')
+  $('acknowledge').hidden = !cancelled && !lastError
+  renderImpact()
   renderAudit()
   updateQuery()
   if ($('details').open) renderRaw()
@@ -277,9 +314,13 @@ function act(fn, preserve = null) {
 }
 $('case').onchange = event => act(() => session.choose(event.target.value))
 on('language',()=>{ en = !en; render() })
+on('acknowledge',()=>{ lastError = ''; cancelled = false; render() })
 on('reset',()=>act(session.reset))
 on('flip',()=>act(session.reverse, chosen))
-on('clear',()=>chooseNames([]))
+on('clear',()=>{
+  chooseNames([])
+  if (!$('chooser').hidden) { $('chooser').open = true; $('find').focus() }
+})
 on('apply',()=>act(session.apply, chosen.length ? chosen : session.state.report.lost?.request))
 $('find').oninput = ()=>{ limit=12; filterNames() }
 on('more',()=>{limit+=40;filterNames()})
@@ -291,29 +332,42 @@ on('open',()=>{
   $('editor').showModal()
   $('manifest').focus()
 })
-on('close',()=> $('editor').close())
+function cancelEditor() {
+  const rejected = Boolean($('invalid').textContent)
+  $('editor').close()
+  if (rejected) { cancelled = true; render() }
+}
+on('close',cancelEditor)
+$('editor').oncancel = event => { event.preventDefault(); cancelEditor() }
 on('review',()=>{
   try { session.choose('custom',$('manifest').value) }
   catch (e) {
     $('invalid').textContent = say('输入未通过，未替换当前清单。错误代码 ','Input unchanged. Validation code ') + e.message
     return
   }
+  $('invalid').textContent = ''
   $('editor').close()
   resetView()
 })
-function exportExperiment() {
-  const data = JSON.stringify(session.snapshot(chosen), null, 2)
+function download(counts) {
+  if ($('editor').open) return
+  const data = pretty(counts ? session.impactSnapshot() : session.snapshot(chosen))
   const url = URL.createObjectURL(new Blob([data],{type:'application/json'}))
   const a = el('a')
   a.href = url
   a.download = 'batchwitness-' + session.state.key + (session.state.patches ? '-simulation' : '') +
-    (session.state.reversed ? '-reverse' : '') + '.json'
+    (session.state.reversed ? '-reverse' : '') + (counts ? '-impact' : '') + '.json'
   document.body.append(a)
   a.click()
   a.remove()
   setTimeout(()=>URL.revokeObjectURL(url),30000)
+  if (cancelled || lastError) { cancelled = false; lastError = ''; render() }
 }
 on('export',()=>{
-  try { exportExperiment() } catch (error) { showError(error.message) }
+  try { download(false) } catch (error) { showError(error.message) }
 })
+on('saveImpact',()=>{
+  try { download(true) } catch (error) { showError(error.message) }
+})
+setupImpact()
 resetView()

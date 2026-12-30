@@ -158,6 +158,7 @@ assert.equal(help.stderr, '')
 cases++
 const sandbox = mkdtempSync(join(cwd, '_build', 'cli-checks-'))
 const entry = join(sandbox, 'tools', 'batchwitness.mjs')
+const contract = join(sandbox, 'tools', 'audit_contract.mjs')
 const dir = join(sandbox, '_build', 'js', 'release', 'build', 'bridge')
 const bridge = join(dir, 'bridge.js')
 const mock = text => writeFileSync(bridge,
@@ -165,6 +166,7 @@ const mock = text => writeFileSync(bridge,
 mkdirSync(join(sandbox, 'tools'))
 mkdirSync(dir, { recursive: true })
 copyFileSync(join(cwd, 'tools', 'batchwitness.mjs'), entry)
+copyFileSync(join(cwd, 'tools', 'audit_contract.mjs'), contract)
 try {
   check(['-'], sample, 3, 'build_required', sandbox)
   const source = join(sandbox, '-')
@@ -259,7 +261,7 @@ try {
   check(['-'], sample, 3, 'engine_error', sandbox)
 } finally {
   // Only the temporary files and empty directories owned by this one test.
-  for (const name of [entry, bridge]) {
+  for (const name of [entry, contract, bridge]) {
     try { unlinkSync(name) } catch (e) { if (e.code !== 'ENOENT') throw e }
   }
   for (const name of ['tools', '_build/js/release/build/bridge', '_build/js/release/build',

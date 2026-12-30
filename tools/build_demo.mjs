@@ -29,7 +29,18 @@ const names = ['first', 'runner-focus', 'runner-full', 'runner-day',
   'wheel-focus', 'wheel-exact', 'wheel-broad', 'paths']
 const samples = Object.fromEntries(names.map(k => [k, JSON.parse(read('examples/' + k + '.json'))]))
 const data = JSON.stringify(samples).replaceAll('<', '\\u003c')
-const model = read('demo/model.js') + '\nconst session = makeSession(engine,' + data + ',digest);'
+function validator(path, name) {
+  const declaration = 'export function ' + name + '('
+  const source = read(path)
+  const body = source.replace(declaration, 'function ' + name + '(')
+  if (source === body || /^\s*(?:import|export)\b/m.test(body)) {
+    throw Error('Expected one standalone validator in ' + path)
+  }
+  return 'const ' + name + ' = (() => {\n' + body + '\nreturn ' + name + '\n})();\n'
+}
+const model = '"use strict";\n' + validator('tools/audit_contract.mjs', 'validateAudit') +
+  validator('tools/impact_contract.mjs', 'validateImpact') + read('demo/model.js') +
+  '\nconst session = makeSession(engine,' + data + ',digest);'
 let source = read('demo/index.html')
 if (!source.includes("default-src 'none'") || !source.includes("connect-src 'none'") ||
     !source.includes("form-action 'none'") || !source.includes("base-uri 'none'")) {
@@ -38,7 +49,8 @@ if (!source.includes("default-src 'none'") || !source.includes("connect-src 'non
 const style = read('demo/style.css')
 if (/@import|url\s*\(/i.test(style)) throw Error('Use inline styles without URL dependencies')
 for (const [marker, code] of Object.entries({
-  STYLES:style, ENGINE:engine, MODEL:model, APPLICATION:read('demo/app.js')
+  STYLES:style, ENGINE:engine, MODEL:model,
+  APPLICATION:['demo/impact.js','demo/proof.js','demo/app.js'].map(read).join('\n')
 })) {
   const hole = '/* ' + marker + ' */'
   if (source.split(hole).length !== 2 || /<\/(script|style)/i.test(code)) throw Error('Unsafe template ' + marker)

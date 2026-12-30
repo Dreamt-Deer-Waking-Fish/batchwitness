@@ -75,6 +75,11 @@ function verify(snapshot) {
   assert.equal(counts.status,0)
   assert.equal(counts.stderr,'')
   assert.deepStrictEqual(JSON.parse(impactText),JSON.parse(counts.stdout))
+  const stored = lab.impactSnapshot()
+  assert.deepStrictEqual(normalized(stored),JSON.parse(impactText))
+  stored.retained.bySize.length = 0
+  assert.deepStrictEqual(normalized(lab.impactSnapshot()),JSON.parse(impactText))
+  assert.equal(Object.hasOwn(s,'impact'),false)
   // Preserve raw texts for the duplicate-key-aware downstream comparator.
   if (sendCases) console.log(JSON.stringify({raw,auditText,impactText,audit:proc.stdout,impact:counts.stdout}))
   const expected = [s.input.before,s.input.after].map(rows => rows
@@ -137,6 +142,70 @@ assert.deepEqual(JSON.parse(uiBridge.impact('{')), {
   format:'batchwitness/impact/1', status:'invalid', code:'invalid_json'
 })
 assert.deepEqual(JSON.parse(uiBridge.audit(lab.state.raw)), baseline.report)
+const [fraction, atSize, makeSession] = new vm.Script('[fraction, sizeSummary, makeSession]').runInContext(context)
+for (const [x,y,z] of [['0','0',null],['0','1','0%'],['1','1','100%'],['1','3','≈33.33%'],
+  ['1','8','12.5%'],['1','10000','0.01%'],['1','6666550','<0.01%'],
+  ['9999','10000','99.99%'], ['9999999999999999999999999999999999','10000000000000000000000000000000000','>99.99%']]) {
+  assert.equal(fraction(x,y),z)
+}
+for (const k of [0,9,NaN,true,1.5,'1']) assert.throws(()=>atSize(summary.full,k),/invalid_size/)
+for (const [n,d] of [[2,1],[-1,2],[0,-1],[1,0]]) assert.throws(()=>fraction(n,d),/invalid_fraction/)
+assert.equal(fraction(3,20000),'≈0.02%')
+const fixtures = Object.fromEntries(lab.keys.map(k => [k, JSON.parse(read('examples/'+k+'.json'))]))
+const calls = []
+let fault
+const checked = makeSession({...uiBridge,
+  audit(text) {
+    calls.push(['audit',text])
+    const r = JSON.parse(uiBridge.audit(text))
+    if (fault === 'witness') r.lost = null
+    if (fault === 'plan') r.restoration = null
+    if (fault === 'cost') r.restoration.additions = 7
+    return JSON.stringify(r)
+  },
+  impact(text) {
+    calls.push(['impact',text])
+    const r = JSON.parse(uiBridge.impact(text))
+    if (fault === 'type') r.full.totals.kept = Number(r.full.totals.kept)
+    return JSON.stringify(r)
+  }
+},fixtures,hash)
+const sameInput = '  ' + JSON.stringify(fixtures.first) + '\n'
+checked.choose('custom',sameInput)
+assert.deepEqual(calls.slice(-2),[['audit',sameInput],['impact',sameInput]])
+const unchanged = checked.state
+assert.throws(()=>{ checked.keys.push('other') })
+assert.throws(()=>{ checked.labels.first[0] = 'edited' })
+assert.throws(()=>{ checked.state.input.before[0].items.length = 0 })
+assert.throws(()=>{ checked.state.impact.full.totals.lost = '9' })
+assert.throws(()=>{ atSize(checked.state.impact.full,3).s.lost = '9' })
+assert.throws(()=>{ checked.state.report.restoration.additions = 0 })
+for (let k = 1; k <= 8; k++) atSize(checked.state.impact.full,k)
+checked.match(pair)
+checked.snapshot(pair)
+checked.impactSnapshot()
+assert.equal(calls.length,4)
+fault = 'type'
+assert.throws(()=>checked.apply(),/impact_contract/)
+assert.equal(checked.state,unchanged)
+fault = 'witness'
+assert.throws(()=>checked.choose('first'),/impact_disagreement/)
+assert.equal(checked.state,unchanged)
+for (fault of ['plan', 'cost']) {
+  assert.throws(()=>checked.choose('first'),/audit_contract/)
+  assert.equal(checked.state,unchanged)
+}
+fault = undefined
+checked.choose('runner-day')
+const retained = atSize(checked.state.impact.retained,2)
+assert.equal(retained.old,'6792')
+assert.equal(retained.s.lost,'29')
+assert.equal(retained.lostShare,'≈0.43%')
+checked.choose('wheel-broad')
+const rare = atSize(checked.state.impact.full,3)
+assert.equal(rare.s.possible,'6666891')
+assert.equal(rare.s.gained,'1')
+assert.equal(rare.gainedShare,'<0.01%')
 assert.deepEqual(JSON.parse(uiBridge.probeItems(lab.state.raw, pair)), baseline.selection.matches)
 assert.deepEqual(JSON.parse(uiBridge.probe(lab.state.raw, 'cmake g++')), baseline.selection.matches)
 for (const x of [['cmake g++'], [], Array(4097).fill('cmake'), ['a'.repeat(129)]]) {
