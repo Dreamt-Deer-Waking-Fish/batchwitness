@@ -85,6 +85,7 @@ def main():
     if any(not same_report(r, expected) for r in reports) or expected["relation"] != "reduced":
         raise SystemExit("The demo does not match the first fixture.")
     run("node", "tools/test_cli.mjs")
+    run("node", "tools/test_impact.mjs")
     run(sys.executable, "-B", "tools/test_extract.py")
     run(sys.executable, "-B", "tools/check_examples.py")
     run(sys.executable, "-B", "tools/cross_backend.py", "--with-demo")

@@ -179,7 +179,7 @@ try {
     check([sandbox], '', 2, 'read_error')
     // Close the consumer side before the audit process produces output.
     writeFileSync(source, JSON.stringify({...m,before:[longRow('a',4096,88)],after:[{id:'b',items:[]}]}))
-    for (const flags of [[],['--fail-on-loss']]) {
+    for (const flags of [[],['--fail-on-loss'],['--impact'],['--fail-on-loss','--impact']]) {
       const broken = spawn(process.execPath, ['tools/batchwitness.mjs',...flags,source],
         { cwd, stdio:['ignore','pipe','pipe'], timeout:30000 })
       let stderr = ''
@@ -198,7 +198,7 @@ try {
   writeFileSync(bridge, 'export const wireBudget=()=>3145728;export const audit=x=>x===' +
     JSON.stringify(sample) + '?' + JSON.stringify(JSON.stringify(file)) + ':""')
   try {
-    for (const literal of ['--help', '--fail-on-loss', '--']) {
+    for (const literal of ['--help', '--fail-on-loss', '--', '--impact']) {
       const path = join(sandbox, literal)
       writeFileSync(path, sample)
       try {

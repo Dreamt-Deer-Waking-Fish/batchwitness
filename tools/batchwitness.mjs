@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 import { createReadStream } from 'node:fs'
 
-const format = 'batchwitness/report/1'
+const args = process.argv.slice(2)
+// Pick the envelope even for usage errors. A name following -- is literal.
+const separator = args.indexOf('--')
+const impact = args.slice(0, separator < 0 ? args.length : separator).includes('--impact')
+const format = impact ? 'batchwitness/impact/1' : 'batchwitness/report/1'
 const fail = (code, status = 'invalid') => ({ format, status, code })
-const usage = 'Usage: node tools/batchwitness.mjs [--fail-on-loss] [--] FILE|-'
+const usage = 'Usage: node tools/batchwitness.mjs [--impact] [--fail-on-loss] [--] FILE|-'
 
 async function read(source, cap, literal) {
   const stream = !literal && source === '-' ? process.stdin : createReadStream(source)
@@ -123,11 +127,13 @@ function replay(r, source) {
   return p.normalizedPairBytes === bytes && p.maxItems === Math.max(0, ...[...b.values()].map(s => s.size))
 }
 
-function consistent(r, source) {
+function consistent(r, source, validateImpact) {
   if (r?.format !== format) return false
   if (r.status === 'invalid' || r.status === 'internal') {
-    return exact(r, ['format', 'status', 'code']) && errors[r.status].has(r.code)
+    return exact(r, ['format', 'status', 'code']) && (impact && r.status === 'internal'
+      ? r.code === 'impact_disagreement' : errors[r.status].has(r.code))
   }
+  if (impact) return validateImpact(r, JSON.parse(source))
   if (!exact(r, ['format', 'status', 'domain', 'semantics', 'relation', 'forward',
     'backward', 'lost', 'gained', 'witnessesVerified', 'placementChecked', 'restoration']) ||
       r.status !== 'ok' || !name(r.domain) || r.semantics !== 'independent' ||
@@ -144,23 +150,34 @@ function consistent(r, source) {
 // A closed output stream must not look like a policy rejection.
 process.stdout.on('error', () => { process.exitCode = 3 })
 
-async function run(args) {
+async function run() {
   if (args.length === 1 && args[0] === '--help') {
-    console.log(usage + '\nAll audit results use stdout. The loss gate exits 1 on any lost request.' +
+    console.log(usage + '\nAll results use stdout. The loss gate exits 1 on any lost request in the full input.' +
+      '\n--impact gives exact counts and examples for all names and for names retained on both sides.' +
+      '\nUse either order for the two flags. After -- even a single - is a file name.' +
       '\nLost and gained each identify one minimum witness, never an exhaustive list.' +
       '\nplacementChecked verifies the assignment and its accounting, not optimality.')
     return
   }
-  const gate = args[0] === '--fail-on-loss'
-  if (gate) args.shift()
+  let gate = false, counts = false
+  while (args.length) {
+    if (args[0] === '--fail-on-loss' && !gate) gate = true
+    else if (args[0] === '--impact' && !counts) counts = true
+    else break
+    args.shift()
+  }
   const literal = args[0] === '--'
   if (literal) args.shift()
   let result = fail('usage')
   if (args.length === 1 && args[0] && (literal || args[0] === '-' || !args[0].startsWith('-'))) {
-    let audit, cap, engine
+    let audit, cap, engine, validateImpact
     try {
       engine = await import('../_build/js/release/build/bridge/bridge.js')
-      audit = engine.audit
+      audit = impact ? engine.impact : engine.audit
+      if (impact) {
+        validateImpact = (await import('./impact_contract.mjs')).validateImpact
+        if (typeof validateImpact !== 'function') throw new Error('validator')
+      }
       cap = engine.wireBudget()
       if (typeof audit !== 'function' || cap !== 3145728) {
         throw new Error('bridge')
@@ -179,15 +196,15 @@ async function run(args) {
     }
     try {
       result = typeof raw === 'string' ? JSON.parse(audit(raw)) : raw
-      if (typeof raw === 'string' && !consistent(result, raw)) throw new Error('report contract')
+      if (typeof raw === 'string' && !consistent(result, raw, validateImpact)) throw new Error('report contract')
     } catch {
       result = fail('engine_error', 'internal')
     }
   }
   process.exitCode = result.status === 'internal' ? 3
     : result.status === 'invalid' ? 2
-    : gate && result.lost !== null ? 1 : 0
+    : gate && (impact ? result.full : result).lost !== null ? 1 : 0
   console.log(JSON.stringify(result))
 }
 
-await run(process.argv.slice(2))
+await run()
