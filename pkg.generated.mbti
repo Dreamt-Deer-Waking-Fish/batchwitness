@@ -8,11 +8,17 @@ import {
 // Values
 pub const PAIR_BUDGET : Int32 = 1048576
 
+pub const WIRE_BUDGET : Int32 = 3145728
+
 pub fn catalog(String, Array[Row], Semantics) -> Result[Catalog, Problem]
 
 pub fn coverage(Catalog, Catalog) -> Result[Coverage, CompareError]
 
 pub fn differences(Catalog, Catalog) -> Result[Changes, CompareError]
+
+pub fn manifest(Catalog, Catalog) -> Result[Manifest, CompareError]
+
+pub fn parse_manifest(String) -> Result[Manifest, InputError]
 
 pub fn verify(Catalog, Catalog, Witness?) -> Result[Unit, VerificationError]
 
@@ -44,6 +50,28 @@ pub struct Coverage {
   forward : ReadOnlyArray[Route]
   backward : ReadOnlyArray[Route]
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) enum InputError {
+  DocumentTooLarge(Int32)
+  NonAsciiDocument
+  InvalidJson
+  ExcessStructure
+  InvalidEnvelope
+  UnknownFormat
+  InvalidNamespace
+  UnknownSemantics
+  InvalidRow(Side, Int32)
+  NonStringItem(Side, Int32, Int32)
+  InvalidCatalog(Side, Problem)
+  InvalidPair(CompareError)
+}
+
+pub struct Manifest {
+  before : Catalog
+  after : Catalog
+}
+pub fn Manifest::encode(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Problem {
@@ -95,6 +123,12 @@ pub(all) struct Row {
 pub(all) enum Semantics {
   Independent
   Constrained
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Side {
+  Before
+  After
 }
 
 #derive(Eq, @debug.Debug)

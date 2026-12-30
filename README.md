@@ -33,3 +33,7 @@ A domain mismatch takes precedence over size. `PAIR_BUDGET` is an operation limi
 ## Find a minimal change
 
 `differences(before, after)` returns `lost` and `gained` separately. Each present witness lists the smallest request by item count, all accepting origins and every missing item per destination. Ties use the lexicographically first sorted tuple. [Algorithm and counterexample](docs/algorithm.md) · [Tests](difference_test.mbt)
+
+## Read a file
+
+See [the complete manifest and validation rules](docs/manifest.md). Pass the file contents to `parse_manifest`, compare `manifest.before` with `manifest.after`, and call `manifest.encode()` for a stable normalized representation.

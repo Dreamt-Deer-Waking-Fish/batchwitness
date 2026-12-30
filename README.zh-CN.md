@@ -21,3 +21,7 @@ Linux 清单列出了 GCC，macOS 清单列出了 Clang。单独查询各有一�
 ## 找出最短变化
 
 `differences(before, after)` 分别报告丢失和新增方向。每个反例列出条目数最少的请求、能接收它的全部源行和每一目标行缺少的全部条件。并列时按排序后元组的 ASCII 字典序决定。[算法与反例](docs/algorithm.md) · [测试](difference_test.mbt)
+
+## 导入清单
+
+见[完整输入和校验规则](docs/manifest.md)。将文件内容交给 `parse_manifest` 后比较 `manifest.before` 和 `manifest.after`，再用 `manifest.encode()` 导出有序、去重的清单。
