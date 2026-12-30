@@ -1,10 +1,12 @@
 // Exercise the exact HTML staged for Pages. No project dependencies or public server.
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const [runtime, file] = process.argv.slice(2)
 assert(runtime && file, 'Pass the playwright-core directory and the generated HTML file')
@@ -34,24 +36,34 @@ const fixtures = [
 ]
 const expected = ['cmake', 'g++', 'gradle']
 
-async function exercise(browser, viewport) {
-  const context = await browser.newContext({ viewport, locale:'en-US', acceptDownloads:true, serviceWorkers:'block' })
+async function exercise(browser, viewport, address = url) {
+  const offline = address.startsWith('file:')
+  const context = await browser.newContext({
+    viewport, offline, locale:'en-US', acceptDownloads:true, serviceWorkers:'block'
+  })
   const errors = []
   let documents = 0
+  let routed = false
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(10000)
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+    context.on('request', request => {
+      if (request.url() === address && request.resourceType() === 'document') documents++
+      else errors.push('Unexpected request ' + request.url().slice(0, 120))
+    })
     await context.route('**/*', async route => {
       const request = route.request()
-      if (request.url() === url && request.resourceType() === 'document' && ++documents === 1) {
+      if (!routed && request.url() === address && request.resourceType() === 'document') {
+        routed = true
         return route.continue()
       }
       errors.push('Unexpected request ' + request.url().slice(0, 120))
       return route.abort()
     })
-    const response = await page.goto(url)
+    const response = await page.goto(address)
+    assert.equal(page.url(), address)
     assert.equal(response.status(), 200)
     assert.deepEqual(await response.body(), html)
     const at = id => page.locator('#' + id)
@@ -134,7 +146,8 @@ async function exercise(browser, viewport) {
     }
     assert.equal(documents, 1)
     assert.deepEqual(errors, [])
-    console.log('PASS Chrome', viewport.width, 'px, 8 fixtures in both languages, interaction, import and export')
+    console.log('PASS Chrome', viewport.width, 'px, 8 fixtures in both languages, interaction, import and export',
+      offline ? 'offline file' : 'loopback')
   } finally {
     await context.close()
   }
@@ -146,8 +159,26 @@ try {
   console.log('Chrome', browser.version())
   await exercise(browser, {width:1366, height:900})
   await exercise(browser, {width:390, height:844})
+  await new Promise((done, fail) => {
+    server.close(error => error ? fail(error) : done())
+    server.closeAllConnections()
+  })
+  // A downloaded copy must work without an HTTP origin, sibling assets or a network.
+  const folder = await mkdtemp(join(tmpdir(), 'batchwitness-page-'))
+  const local = join(folder, 'BatchWitness lab.html')
+  let written = false
+  try {
+    await writeFile(local, html, {flag:'wx'})
+    written = true
+    await exercise(browser, {width:1024, height:768}, pathToFileURL(local).href)
+  } finally {
+    if (written) await unlink(local)
+    await rmdir(folder)
+  }
 } finally {
-  server.close()
-  server.closeAllConnections()
+  if (server.listening) {
+    server.close()
+    server.closeAllConnections()
+  }
   await browser?.close()
 }

@@ -15,7 +15,7 @@
 
 ## Run it locally
 
-Install [MoonBit](https://www.moonbitlang.com/download/) and Node.js 20 or later. The tested compiler is `1.0.0-rc3+59b6157b9`. The core library uses only MoonBit's standard library. No npm install, keys or service account are needed. Commands run from the checkout root.
+Install [MoonBit](https://www.moonbitlang.com/download/) and Node.js 20 or later. Tested with `moon 0.1.20261218` and `moonc 1.0.0-rc3+59b6157b9`. The library uses only MoonBit's standard library. No npm install, keys or service account are needed. Run these commands from the checkout root. The demo opens in Chinese. Choose **English** at the top to switch languages.
 
 ```sh
 moon build --target js --release

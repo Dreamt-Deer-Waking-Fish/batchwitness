@@ -18,9 +18,14 @@ python -B tools/verify.py
 
 ## Browser and deployment checks
 
-The Node 24 CI job copies the generated HTML into an empty directory as `index.html`. [The browser test](../tools/check_page.mjs) serves only that file on loopback. Chrome starts with an en-US locale at desktop and phone widths. The test checks the expected relation, edit count and page width for each of eight inputs in both languages. It also checks selection, simulation, reversal, export, reset, invalid input and a modified import that must change the answer. It rejects console errors, script failures and external requests. Other engines and visual quality still need separate inspection.
+The Node 24 CI job copies the generated HTML into an empty directory as `index.html`. [The browser test](../tools/check_page.mjs) serves only that file on loopback. Chrome starts with an en-US locale at desktop and phone widths. A third run opens a copy in a separate directory via `file://` with the browser offline. Each run checks the expected relation, edit count and page width for all eight inputs in both languages. It also checks selection, simulation, reversal, export, reset, invalid input and a modified import that must change the answer. It rejects console errors, script failures and external requests. Other engines and visual quality still need separate inspection.
 
-To repeat this optional check on a machine with Chrome and Node 24, install `playwright-core@1.66.1` under a temporary prefix outside the checkout. After the normal verification command, run `node tools/check_page.mjs /path/to/prefix/node_modules/playwright-core _build/batchwitness.html`. The library and the offline demo have no Playwright dependency.
+To repeat this optional check with Chrome and Node 24, replace `/path/to/prefix` with an empty temporary directory outside the checkout. Run these commands after the normal verification step. The first command needs internet access. The last browser context uses Chrome's offline mode after the loopback server has stopped. The library and the demo have no Playwright dependency.
+
+```sh
+npm install --prefix /path/to/prefix --no-save --ignore-scripts playwright-core@1.66.1
+node tools/check_page.mjs /path/to/prefix/node_modules/playwright-core _build/batchwitness.html
+```
 
 Only a push to the original repository's main branch can upload the one-file site. Deployment waits for both Node jobs, checks the current main commit and uses the tested artifact without rebuilding it. The deployment queue [allows multiple pending runs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) so a late build for an older commit cannot replace the single waiting slot. A superseded commit skips deployment after it reaches the front of the queue.
 

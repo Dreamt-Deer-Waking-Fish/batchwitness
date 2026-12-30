@@ -17,7 +17,7 @@
 
 ## 三步复现
 
-安装 [MoonBit](https://www.moonbitlang.com/download/) 和 Node.js 20 或更高版本。实测编译器为 `1.0.0-rc3+59b6157b9`。核心只用 MoonBit 标准库，无需 npm 安装、密钥或在线服务。在仓库根目录运行。
+安装 [MoonBit](https://www.moonbitlang.com/download/) 和 Node.js 20 或更高版本。实测版本为 `moon 0.1.20261218` 和 `moonc 1.0.0-rc3+59b6157b9`。核心只用 MoonBit 标准库，无需 npm 安装、密钥或在线服务。演示默认中文，点击顶部的 **English** 切换语言。在仓库根目录运行以下命令。
 
 ```sh
 moon build --target js --release
