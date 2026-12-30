@@ -53,16 +53,30 @@ function replay(s) {
   return m
 }
 let comparisons = 0
+const uiBridge = new vm.Script('engine').runInContext(context)
 function verify(snapshot) {
   const s = normalized(snapshot)
   assert.equal(s.engineSha256,hash)
   assert.deepEqual(s.input,replay(s))
+  const raw = lab.state.raw
+  assert.deepStrictEqual(JSON.parse(raw), s.input)
+  const auditText = uiBridge.audit(raw)
+  const impactText = uiBridge.impact(raw)
   const proc = spawnSync(process.execPath,['tools/batchwitness.mjs','-'],{
-    cwd,input:JSON.stringify(s.input),encoding:'utf8',timeout:30000,maxBuffer:10*1024*1024
+    cwd,input:raw,encoding:'utf8',timeout:30000,maxBuffer:10*1024*1024
   })
   assert.equal(proc.status,0)
-  assert.deepEqual(s.report,JSON.parse(proc.stdout))
-  if (sendCases) console.log(JSON.stringify({input:s.input,report:s.report}))
+  assert.equal(proc.stderr,'')
+  assert.deepStrictEqual(s.report,JSON.parse(auditText))
+  assert.deepStrictEqual(s.report,JSON.parse(proc.stdout))
+  const counts = spawnSync(process.execPath,['tools/batchwitness.mjs','--impact','-'],{
+    cwd,input:raw,encoding:'utf8',timeout:30000
+  })
+  assert.equal(counts.status,0)
+  assert.equal(counts.stderr,'')
+  assert.deepStrictEqual(JSON.parse(impactText),JSON.parse(counts.stdout))
+  // Preserve raw texts for the duplicate-key-aware downstream comparator.
+  if (sendCases) console.log(JSON.stringify({raw,auditText,impactText,audit:proc.stdout,impact:counts.stdout}))
   const expected = [s.input.before,s.input.after].map(rows => rows
     .filter(r => s.selection.request.every(name => r.items.includes(name))).map(r=>r.id).sort())
   assert.deepEqual(s.selection.matches,s.selection.request.length ? expected : null)
@@ -113,7 +127,6 @@ const baseline = normalized(lab.snapshot(pair))
 assert.deepEqual(baseline.selection.matches, [['old'], ['y']])
 // Exercise the compiled JS ABI directly, including the difference between one
 // invalid element and two legal names. The textual probe remains compatible.
-const uiBridge = new vm.Script('engine').runInContext(context)
 const summary = JSON.parse(uiBridge.impact(lab.state.raw))
 assert.equal(summary.format, 'batchwitness/impact/1')
 assert.deepEqual(summary.full.lost, baseline.report.lost)
@@ -240,4 +253,4 @@ assert.deepEqual(lab.state.reversed,false)
 assert.deepEqual(lab.state.patches,null)
 assert.equal(comparisons,47)
 const log = sendCases ? console.error : console.log
-log('Verified',comparisons,'inline reports against the CLI, 7 input subsets, resets and invalid inputs')
+log('Verified',comparisons,'inline audit + impact pairs against the CLI, 7 input subsets, resets and invalid inputs')
