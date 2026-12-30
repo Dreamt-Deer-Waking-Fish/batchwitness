@@ -21,12 +21,21 @@ const server = createServer((request, response) => {
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const url = 'http://127.0.0.1:' + server.address().port + '/batchwitness/'
-const fixtures = ['first', 'runner-focus', 'runner-full', 'runner-day',
-  'wheel-focus', 'wheel-exact', 'wheel-broad', 'paths']
+// Reference values from the independent example checks, in menu order.
+const fixtures = [
+  ['first', '有失效', 'Reduced', '+1'],
+  ['runner-focus', '有失效', 'Reduced', '+1'],
+  ['runner-full', '有增有减', 'Both', '+14'],
+  ['runner-day', '有增有减', 'Both', '+42'],
+  ['wheel-focus', '有新增', 'Expanded', '+0'],
+  ['wheel-exact', '有增有减', 'Both', '+1'],
+  ['wheel-broad', '有新增', 'Expanded', '+0'],
+  ['paths', '有失效', 'Reduced', '+1']
+]
 const expected = ['cmake', 'g++', 'gradle']
 
 async function exercise(browser, viewport) {
-  const context = await browser.newContext({ viewport, acceptDownloads:true, serviceWorkers:'block' })
+  const context = await browser.newContext({ viewport, locale:'en-US', acceptDownloads:true, serviceWorkers:'block' })
   const errors = []
   let documents = 0
   try {
@@ -49,6 +58,7 @@ async function exercise(browser, viewport) {
     const text = id => at(id).innerText()
     const press = id => at(id).click()
     assert.deepEqual(errors, [])
+    assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN')
     assert.equal(await at('case').inputValue(), 'first')
     assert.equal(await text('relation'), '有失效')
     assert.equal(await text('edits'), '+1')
@@ -79,6 +89,13 @@ async function exercise(browser, viewport) {
     await press('reset')
     assert.equal(await at('notice').isVisible(), false)
     assert.equal(await text('edits'), '+1')
+    await press('open')
+    await at('manifest').fill('{')
+    await press('review')
+    assert.match(await text('invalid'), /输入未通过/)
+    assert(await at('editor').evaluate(el => el.scrollWidth <= el.clientWidth))
+    await press('close')
+    assert.equal(await at('case').inputValue(), 'first')
     await press('language')
     assert.equal(await text('relation'), 'Reduced')
     await press('open')
@@ -87,25 +104,37 @@ async function exercise(browser, viewport) {
     await press('review')
     assert.match(await text('invalid'), /Input unchanged/)
     assert.equal(await at('editor').isVisible(), true)
-    await at('manifest').fill(valid)
+    assert(await at('editor').evaluate(el => el.scrollWidth <= el.clientWidth))
+    const changed = JSON.parse(valid)
+    changed.after.find(row => row.id === 'x').items.push('g++')
+    await at('manifest').fill(JSON.stringify(changed))
     await press('review')
     assert.equal(await at('editor').isVisible(), false)
     assert.equal(await at('case').inputValue(), 'custom')
-    assert.equal(await text('relation'), 'Reduced')
+    assert.equal(await text('relation'), 'Equivalent')
+    assert.equal(await text('edits'), '+0')
     await at('case').selectOption('first')
-    assert.deepEqual(await page.locator('#case option').evaluateAll(opts => opts.map(o => o.value)), fixtures)
-    for (const key of fixtures) {
-      await at('case').selectOption(key)
-      assert.equal(await at('case').inputValue(), key)
-      assert.equal(await at('notice').isVisible(), false)
-      assert.match(await text('relation'), /^(Reduced|Expanded|Both|Equivalent)$/)
-      assert((await text('scopeTitle')).trim())
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-        key + ' overflows the page at width ' + viewport.width)
+    for (const language of ['en', 'zh-CN']) {
+      if (language === 'zh-CN') await press('language')
+      assert.equal(await page.locator('html').getAttribute('lang'), language)
+      assert.deepEqual(await page.locator('#case option').evaluateAll(opts => opts.map(o => o.value)),
+        fixtures.map(row => row[0]))
+      for (const [key, zh, en, edits] of fixtures) {
+        await at('case').selectOption(key)
+        assert.equal(await at('case').inputValue(), key)
+        assert.equal(await at('notice').isVisible(), false)
+        assert.equal(await text('relation'), language === 'en' ? en : zh, key)
+        assert.equal(await text('edits'), edits, key)
+        assert((await text('scopeTitle')).trim())
+        assert(await page.evaluate(() => {
+          const root = document.documentElement
+          return root.scrollWidth <= root.clientWidth
+        }), language + ' ' + key + ' overflows the page at width ' + viewport.width)
+      }
     }
     assert.equal(documents, 1)
     assert.deepEqual(errors, [])
-    console.log('PASS Chrome', viewport.width, 'px, 8 fixtures, interaction, import and export')
+    console.log('PASS Chrome', viewport.width, 'px, 8 fixtures in both languages, interaction, import and export')
   } finally {
     await context.close()
   }

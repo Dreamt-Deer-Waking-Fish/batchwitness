@@ -59,6 +59,11 @@ def check_consumer(work, app, source=ROOT, *, backends=("wasm-gc", "js")):
         raise ValueError("Expected a named, versioned local library")
     module, version = identity["name"], identity["version"]
     dependency = f'import {{ "{module}@{version}" }}'
+    start = '\n'.join(blocks["consumer/moon.mod"].splitlines()[:2])
+    install = f"```text\n{start}\n```\n\n```sh\nmoon add {module}@{version}\n```"
+    for path in ("README.md", "README.zh-CN.md", "docs/consumer.md"):
+        if install not in (source / path).read_text(encoding="utf8"):
+            raise ValueError(f"{path} disagrees with the registry example")
     if blocks["consumer/moon.mod"].splitlines() != [
         'name = "example/consumer"', 'version = "0.1.0"', dependency
     ]:

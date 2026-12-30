@@ -33,7 +33,18 @@ For a pure MoonBit example run `moon run cmd/demo --target wasm-gc --release`. F
 
 ## Use the library
 
-In a new MoonBit module, run `moon add Dreamt-Deer-Waking-Fish/batchwitness@0.1.0`. Use the `moon.pkg` and `main.mbt` from the [consumer example](docs/consumer.md) and run `moon run . --target wasm-gc --release`. Both lines should read `true`. Skip the local workspace file for a registry install.
+For a registry install, start in an empty directory outside any Moon workspace. Save these two lines as `moon.mod`.
+
+```text
+name = "example/consumer"
+version = "0.1.0"
+```
+
+```sh
+moon add Dreamt-Deer-Waking-Fish/batchwitness@0.1.0
+```
+
+Keep the updated `moon.mod`. Copy only `moon.pkg` and `main.mbt` from the [consumer example](docs/consumer.md#install-from-mooncakes) ([versioned copy on GitHub](https://github.com/Dreamt-Deer-Waking-Fish/batchwitness/blob/v0.1.0/docs/consumer.md#install-from-mooncakes)). Run `moon run . --target wasm-gc --release` and `moon run . --target js --release`. Each run prints `true` twice.
 
 Follow the [four-file example](docs/consumer.md). It includes `moon.work`, `moon.mod`, `moon.pkg` and a complete program. No registry publication is needed. The [downstream test](tools/cross_backend.py) reads the documented blocks and checks the output on both backends. [Public interface](pkg.generated.mbti)
 

@@ -35,7 +35,18 @@ node tools/build_demo.mjs
 
 ## 在自己的 MoonBit 包中调用
 
-从 Mooncakes 安装时，在新模块中运行 `moon add Dreamt-Deer-Waking-Fish/batchwitness@0.1.0`。只取[调用示例](docs/consumer.md)里的 `moon.pkg` 和 `main.mbt`，执行 `moon run . --target wasm-gc --release`，应连续输出两行 `true`。此时无需创建本地工作区。
+从 Mooncakes 安装时，在工作区以外的空目录内，把下面两行存为 `moon.mod`，然后运行安装命令。
+
+```text
+name = "example/consumer"
+version = "0.1.0"
+```
+
+```sh
+moon add Dreamt-Deer-Waking-Fish/batchwitness@0.1.0
+```
+
+保留命令更新后的 `moon.mod`，只复制[调用示例](docs/consumer.md#install-from-mooncakes)（[GitHub 定版](https://github.com/Dreamt-Deer-Waking-Fish/batchwitness/blob/v0.1.0/docs/consumer.md#install-from-mooncakes)）中的 `moon.pkg` 和 `main.mbt`。执行 `moon run . --target wasm-gc --release` 和 `moon run . --target js --release`，每次都应输出两行 `true`。
 
 按[四个文件的本地例子](docs/consumer.md)在 `moon.work` 中列出本地库和调用程序，在调用方的 `moon.mod` 引入模块及版本，在 `moon.pkg` 导入包。无需先发布。脚本会用文档给出的四段原文实测。
 

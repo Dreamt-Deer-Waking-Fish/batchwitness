@@ -1,4 +1,28 @@
-# Use the local checkout as a library · 本地接入
+# Use BatchWitness as a library · 接入示例
+
+## Install from Mooncakes
+
+Create an empty directory outside any Moon workspace. Save these two lines as `moon.mod` in that directory. No template or local checkout is needed. 在任何 Moon 工作区以外新建空文件夹，在里面新建只有以下两行的 `moon.mod`。
+
+```text
+name = "example/consumer"
+version = "0.1.0"
+```
+
+```sh
+moon add Dreamt-Deer-Waking-Fish/batchwitness@0.1.0
+```
+
+Keep the updated `moon.mod`. Copy the contents of **only** the `consumer/moon.pkg` and `consumer/main.mbt` blocks below into `moon.pkg` and `main.mbt` next to it. Run both commands in the same directory. Both runs should print `true` twice.
+
+在该目录运行上述安装命令。保留更新后的 `moon.mod`，只把下文的 `consumer/moon.pkg` 和 `consumer/main.mbt` 两段分别存成同目录的 `moon.pkg` 和 `main.mbt`。运行下面两条命令，每次都应输出两行 `true`。使用本地源码时，按下一节另建工作区。
+
+```sh
+moon run . --target wasm-gc --release
+moon run . --target js --release
+```
+
+## Use a local checkout · 本地接入
 
 Start with a new parent folder containing the checkout as `library` and an empty sibling `consumer`. Name the folders exactly as shown, or change the entries in the workspace file. This uses local modules. No published registry dependency is required.
 

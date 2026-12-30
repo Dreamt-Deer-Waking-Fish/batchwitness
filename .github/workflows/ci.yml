@@ -90,6 +90,8 @@ jobs:
       id-token: write
     concurrency:
       group: pages
+      # A slow earlier build must not evict a newer waiting deployment.
+      queue: max
       cancel-in-progress: false
     environment:
       name: github-pages
