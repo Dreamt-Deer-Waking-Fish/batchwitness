@@ -78,13 +78,29 @@ function makeSession(engine, samples, digest) {
     if (next.report.lost || next.report.restoration.additions !== 0) throw Error('replay_failed')
     state = next
   }
+  function select(names) {
+    // Read each position once. Query and export the very same plain array.
+    if (!Array.isArray(names)) throw Error('invalid_query')
+    const count = names.length
+    if (!Number.isInteger(count) || count < 0 || count > 4096) throw Error('invalid_query')
+    const request = []
+    for (let i = 0; i < count; i++) {
+      const token = names[i]
+      if (typeof token !== 'string' || !token || token.length > 128 || /[^\x21-\x7e]/.test(token)) {
+        throw Error('invalid_query')
+      }
+      request.push(token)
+    }
+    if (!count) return { request, matches:null }
+    const matches = JSON.parse(engine.probeItems(state.raw, request))
+    if (matches === null) throw Error('invalid_query')
+    return { request, matches }
+  }
   function match(names) {
-    if (!names.length) return null
-    const hit = JSON.parse(engine.probe(state.raw, names.join(' ')))
-    if (hit === null) throw Error('invalid_query')
-    return hit
+    return select(names).matches
   }
   function snapshot(request) {
+    const selection = select(request)
     const { key, reversed, original, input, report, patches } = state
     const sourceIsOld = !reversed
     const simulatedRole = !patches ? null :
@@ -96,7 +112,7 @@ function makeSession(engine, samples, digest) {
       mode: patches ? 'simulation' : key === 'custom' ? 'local' : 'fixture',
       orientation: reversed ? 'after_to_before' : 'before_to_after',
       scope: labels[key][3], constraint:'One whole row, independent names. No installation claim.',
-      original, patches, input, report, selection:{ request:[...request], matches:match(request) }
+      original, patches, input, report, selection
     }))
   }
   function reset() {

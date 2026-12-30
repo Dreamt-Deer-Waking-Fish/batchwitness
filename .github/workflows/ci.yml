@@ -49,5 +49,7 @@ jobs:
           echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
       - name: Check interfaces, both backends, command, fixtures and bundled reports
         run: python -B tools/verify.py
+      - name: Check the local archive and its standalone consumer
+        run: python -B tools/check_package.py
       - name: Require a clean checkout
         run: test -z "$(git status --porcelain)"

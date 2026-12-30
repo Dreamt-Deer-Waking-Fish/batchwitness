@@ -4,7 +4,7 @@ The core implements finite inventories, route inclusion, minimum differences, in
 
 ## Reproduction
 
-The development toolchain was moon 0.1.20261218 and moonc 1.0.0-rc3+59b6157b9 with Node.js 24.15.0. Windows also passed local checks under Node.js 20.0.0 and Python 3.11. Ubuntu on ARM64 used Python 3.12. The Wasm-GC executable runs through MoonBit. Node executes the JS side. The local [workflow definition](../.github/workflows/ci.yml) pins the Linux x86-64 release and core. The binary digest is compared to the official distribution. The core checksum records the downloaded archive at this version. Updating the compiler requires checking the generated interfaces and JS export layout. Always rebuild the release bridge after changing source.
+The development toolchain was moon 0.1.20261218 and moonc 1.0.0-rc3+59b6157b9 with Node.js 24.15.0. Windows also passed local checks under Node.js 20.0.0 and Python 3.11. Ubuntu on ARM64 used Python 3.12. The Wasm-GC executable runs through MoonBit. Node executes the JS side. The repository workflow `.github/workflows/ci.yml` pins the Linux x86-64 release and core. The binary digest is compared to the official distribution. The core checksum records the downloaded archive at this version. Updating the compiler requires checking the generated interfaces and JS export layout. Always rebuild the release bridge after changing source.
 
 ```sh
 python -B tools/verify.py
@@ -15,6 +15,18 @@ python -B tools/verify.py
 - [Check the extractor](../tools/test_extract.py) with local strings. Audit [all eight examples](../examples/README.md) in both directions. Verify exact source and target lists, witnesses, cost, assignments, final width and bytes, and replay each plan. A separate concrete-cell search tests the minimum. Eight small control cases and three over-capacity plans check additional boundaries. Over-capacity advice is checked without replaying an illegal input.
 - [Generate a consumer](../tools/cross_backend.py) from [the documented files](consumer.md) and check its two output lines. Then require complete JSON agreement on 27 baseline inputs (including errors) and 47 page experiments per backend. Some experiments reuse an input in a different context. The comparator rejects duplicate keys and distinguishes JSON booleans from integers. A standalone reverse comparison is essential because each report offers a forward plan only.
 - Build a self-contained HTML file. [Test the scripts embedded in that file](../tools/test_demo.mjs), including all fixtures, forward and reverse simulation, reset, manual selection, duplicates, literal markup, errors and original data preservation. These checks run the view model and engine. They do not simulate browser layout. Reconstruct the current input from the original, edits and direction, and compare the selection with direct membership tests. Desktop and narrow layouts should also be inspected visually. Use `python -B tools/cross_backend.py --with-demo` to repeat this integration step alone.
+
+## Check the distribution archive
+
+The source snapshot and the distribution both support `python -B tools/verify.py`. This exercises the library and examples without reading Git metadata. The three repository files `.gitattributes`, `.gitignore` and `.github/workflows/ci.yml` stay outside the module archive.
+
+From a clean standalone Git checkout with the tested SDK, run the following additional check.
+
+```sh
+python -B tools/check_package.py
+```
+
+This command compares a fresh local `moon package --frozen` archive with the tracked paths and working tree bytes. It requires the three repository files, rejects missing or extra entries, and reruns the checks from a new temporary directory. It extracts a separate, unbuilt copy for each backend. Each consumer uses the documented four files in a new local Moon workspace with the sibling library. The test checks the workspace members and the declared name and version, then runs with `--frozen`. It reuses the installed SDK. The checkout and temporary directory must be outside any Moon workspace, with temporary files outside the checkout. Use `TMPDIR` or `TEMP` if necessary. The check rejects changes reported by Git before and after the run. The archive is compared with working tree bytes, not with a stored registry version. Publishing and a fresh registry installation need separate verification. This command never publishes.
 
 Run the optional [performance measurements](measure.md) separately. Timing depends on the host. There is no fixed timing threshold in CI.
 

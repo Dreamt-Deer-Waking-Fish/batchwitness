@@ -51,12 +51,17 @@ check(['-'], JSON.stringify({ ...m, after: [{id:'a', items:['bad name']}] }), 2,
 check(['-'], sample.padEnd(3 * 1024 * 1024, ' '), 0)
 check(['-'], sample.padEnd(3 * 1024 * 1024 + 1, ' '), 2, 'wire_limit')
 check(['missing-test-input.invalid'], '', 2, 'read_error')
+check([], '', 2, 'usage')
+check(['--', '-', '--fail-on-loss'], '', 2, 'usage')
 check(['--fail-on-loss'], '', 2, 'usage')
 check(['-','-'], '', 2, 'usage')
 check(['-'], '', 2, 'invalid_json')
 check(['-'], Buffer.alloc(2 * 1024 * 1024, 255), 2, 'non_ascii')
 check(['-'], Buffer.alloc(3 * 1024 * 1024 + 1, 255), 2, 'wire_limit')
 check(['--', '--not-present.json'], '', 2, 'read_error')
+check(['--fail-on-loss', '--', '--not-present.json'], '', 2, 'read_error')
+check(['--fail-on-loss=1', '-'], '', 2, 'usage')
+check(['-'], sample.padEnd(3145727, ' ') + 'é', 2, 'wire_limit')
 const zero = check(['-'], JSON.stringify({ ...m, before: [{ id: 'v', items: [] }], after: [] }), 0)
 assert.equal(zero.forward[0].status, 'vacant')
 assert.equal(zero.restoration.additions, 0)
@@ -193,7 +198,7 @@ try {
   writeFileSync(bridge, 'export const wireBudget=()=>3145728;export const audit=x=>x===' +
     JSON.stringify(sample) + '?' + JSON.stringify(JSON.stringify(file)) + ':""')
   try {
-    for (const literal of ['--help', '--fail-on-loss']) {
+    for (const literal of ['--help', '--fail-on-loss', '--']) {
       const path = join(sandbox, literal)
       writeFileSync(path, sample)
       try {
@@ -201,6 +206,7 @@ try {
       } finally { unlinkSync(path) }
     }
     assert.deepEqual(check(['--', '-'], 'this is not the file', 0, undefined, sandbox), file)
+    assert.deepEqual(check(['--fail-on-loss', '--', '-'], 'ignore stdin', 1, undefined, sandbox), file)
   } finally { unlinkSync(source) }
   mock('{')
   check(['-'], sample, 3, 'engine_error', sandbox)

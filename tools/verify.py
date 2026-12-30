@@ -69,11 +69,11 @@ def main():
         raise SystemExit("Node.js 20 or later is required.")
     run("moon", "fmt", "--check")
     before = interfaces()
-    run("moon", "info", "--target", "wasm-gc", "--target", "js")
-    if not before or interfaces() != before:
-        raise SystemExit("Generated MoonBit interfaces changed. Review the diff.")
     reports = []
     for backend in ("wasm-gc", "js"):
+        run("moon", "info", "--target", backend)
+        if not before or interfaces() != before:
+            raise SystemExit(f"Generated interfaces changed on {backend}. Review the diff.")
         run("moon", "check", "--target", backend, "--deny-warn")
         run("moon", "test", "--target", backend)
         run("moon", "build", "--target", backend)

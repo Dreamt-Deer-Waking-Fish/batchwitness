@@ -27,7 +27,7 @@ Open `_build/batchwitness.html` at its default three-tool example. `demo/index.h
 
 Deselect g++ to find x, reselect it to see the loss, then simulate one addition to x. The selected request works again. Reverse keeps the simulated copy. Reset restores the original input and direction. Only the manual picker is limited to eight names. The audit always uses the full inventories. The page embeds the compiled JS backend and all eight fixtures, supports English and Chinese, and can load a pasted manifest. Export includes both inventories, direction, simulated edits, report and selection. It can contain your data. Keep it local when appropriate. An experiment export is distinct from a manifest.
 
-For a pure MoonBit example run `moon run cmd/demo --target wasm-gc --release`. For all checks use `python -B tools/verify.py` with Python 3.11+ (on Windows, `py -3.11 -B tools/verify.py`). See [the verification guide](docs/verification.md) for the tested toolchain, comparison methods and regeneration options.
+For a pure MoonBit example run `moon run cmd/demo --target wasm-gc --release`. For the standard checks use `python -B tools/verify.py` with Python 3.11+ (on Windows, `py -3.11 -B tools/verify.py`). See [the verification guide](docs/verification.md) for the tested toolchain, comparison methods and regeneration options.
 
 ## Use the library
 
@@ -62,6 +62,8 @@ See [the complete manifest and validation rules](docs/manifest.md). Pass the fil
 ## Plan a repair
 
 `restore(before, after)` gives the fewest added target cells that preserve **all** old requests. One cell may repair several requests. With no destinations a nonempty demand returns `NoDestination`. The optimum ignores operational capacity. Check `plan.fits_limits()` before applying it to a normalized catalog. [Proof, ties and limitations](docs/repair.md) · [Direct replay tests](repair_test.mbt)
+
+A Git source snapshot or an extracted module supports the standard checks above. For a clean standalone Git checkout, also run `python -B tools/check_package.py`. It compares a fresh package with tracked paths and working tree bytes, runs the standard checks on one extracted copy, and starts a separate consumer with a fresh, unbuilt copy for each backend. No registry login or publication is required.
 
 ## Audit a change in one command
 

@@ -108,6 +108,43 @@ for (const key of lab.keys) {
 lab.choose('first')
 const names = lab.state.names
 assert.equal(lab.match([]),null)
+const pair = ['cmake', 'g++']
+const baseline = normalized(lab.snapshot(pair))
+assert.deepEqual(baseline.selection.matches, [['old'], ['y']])
+// Exercise the compiled JS ABI directly, including the difference between one
+// invalid element and two legal names. The textual probe remains compatible.
+const uiBridge = new vm.Script('engine').runInContext(context)
+assert.deepEqual(JSON.parse(uiBridge.probeItems(lab.state.raw, pair)), baseline.selection.matches)
+assert.deepEqual(JSON.parse(uiBridge.probe(lab.state.raw, 'cmake g++')), baseline.selection.matches)
+for (const x of [['cmake g++'], [], Array(4097).fill('cmake'), ['a'.repeat(129)]]) {
+  assert.equal(uiBridge.probeItems(lab.state.raw, x), 'null')
+}
+assert.deepEqual(normalized(lab.snapshot([]).selection), {request:[], matches:null})
+const disguised = ['cmake g++']
+disguised[Symbol.iterator] = () => [][Symbol.iterator]()
+assert.throws(() => lab.snapshot(disguised), /invalid_query/)
+let reads = 0
+const changing = [null, 'g++']
+Object.defineProperty(changing, 0, {get() { return reads++ === 0 ? 'cmake' : 'cmake g++' }})
+assert.deepEqual(normalized(lab.snapshot(changing)), baseline)
+assert.equal(reads, 1)
+const copyPair = pair.slice()
+const saved = lab.snapshot(copyPair)
+copyPair[0] = 'other'
+assert.deepEqual(normalized(saved), baseline)
+saved.selection.request[0] = 'edited'
+saved.selection.matches[0].length = 0
+assert.deepEqual(normalized(lab.snapshot(pair)), baseline)
+assert.deepEqual(normalized(lab.match(Array(4096).fill('cmake'))), [['old'],['x','y']])
+assert.deepEqual(normalized(lab.match(Array(4096).fill('x'.repeat(128)))), [[],[]])
+for (const bad of [['cmake g++'], [''], ['x\ny'], ['x\ty'], ['x\r'], ['é'], ['\0'], ['\x7f'],
+  [42], [null], Array(1), ['a'.repeat(129)], Array(4097).fill('x'), null, 'cmake']) {
+  assert.throws(() => lab.match(bad), /invalid_query/)
+  assert.throws(() => lab.snapshot(bad), /invalid_query/)
+}
+assert.deepEqual(normalized(lab.snapshot(pair)), baseline)
+assert.deepEqual(normalized(lab.match(['cmake','cmake','g++'])), baseline.selection.matches)
+assert.deepEqual(normalized(lab.match(['a'.repeat(128)])), [[],[]])
 for (let mask=1; mask<=7; mask++) {
   const request = names.filter((x,i)=>mask&(1<<i))
   const [left,right] = lab.match(request)

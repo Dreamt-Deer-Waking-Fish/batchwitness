@@ -87,7 +87,7 @@ function renderTable(hits) {
   const detailed = chosen.length <= 3
   const visible = detailed ? chosen : [say('满足项数','Covered')]
   header.append(el('th',say('候选行','Row')))
-  for (const x of visible) header.append(el('th',label(x),'cell'))
+  for (const x of visible) header.append(el('th',detailed ? label(x) : x,'cell'))
   header.append(el('th',say('检查结果','Outcome')))
   const body = table.createTBody()
   const {input, patches, reversed} = session.state
@@ -256,7 +256,7 @@ function render() {
   $('scopeTitle').textContent = desc[Number(en)]
   $('scopeBody').textContent = desc[2+Number(en)] + say(
     ' 共 ' + names.length + ' 种标识，行内重复 ' + rawN + ' 次。',
-    ' ' + names.length + ' distinct tokens, ' + rawN + ' within-row duplicates.')
+    ' Distinct tokens: ' + names.length + '. Within-row duplicates: ' + rawN + '.')
   const info = []
   if (reversed) info.push(say('反向比较，原新表 → 原旧表。','Reverse direction, original new → original old.'))
   if (patches) {
@@ -264,7 +264,7 @@ function render() {
     const old = patches.side === 'original_before'
     const role = old !== reversed ? say('来源','source') : say('目标','target')
     info.push(say('模拟中 · 在'+(old?'原旧表':'原新表')+'的副本上增加了 '+count+' 格。本次'+role+'是副本，可能产生原表没有的组合。复原后查看原始差异。',
-      'Simulation · Added '+count+' cells to a copy of the '+(old?'old':'new')+' table. The simulated '+role+' may allow new combinations. Reset to compare originals.'))
+      'Simulation · Added '+count+(count===1?' cell':' cells')+' to a copy of the '+(old?'old':'new')+' table. The simulated '+role+' may allow new combinations. Reset to compare originals.'))
   }
   $('notice').hidden = !info.length
   $('notice').textContent = info.join(' ')

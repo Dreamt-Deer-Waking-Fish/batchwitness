@@ -39,14 +39,39 @@ def samples():
     yield "depth", "[" * 100, 2
 
 
-def check_consumer(work, app):
-    doc = (ROOT / "docs/consumer.md").read_text(encoding="utf8")
-    blocks = dict(re.findall(r"^### `([^`]+)`\n\n```\w+\n(.*?)^```", doc, re.M | re.S))
-    for name in ["moon.work", "consumer/moon.mod", "consumer/moon.pkg", "consumer/main.mbt"]:
-        (work / name).write_text(blocks[name], encoding="ascii")
-    for backend in ("wasm-gc", "js"):
-        p = subprocess.run(["moon", "run", ".", "--target", backend, "--release"], cwd=app,
-                           check=True, stdout=subprocess.PIPE, timeout=180)
+def check_consumer(work, app, source=ROOT, *, backends=("wasm-gc", "js")):
+    if app != work / "consumer":
+        raise ValueError("Run the documented example in the consumer directory")
+    doc = (source / "docs/consumer.md").read_text(encoding="utf8")
+    sections = re.findall(r"^### `([^`]+)`\n\n```\w+\n(.*?)^```", doc, re.M | re.S)
+    blocks = dict(sections)
+    if len(blocks) != len(sections):
+        raise ValueError("Duplicate consumer file in the example")
+    required = {"moon.work", "consumer/moon.mod", "consumer/moon.pkg", "consumer/main.mbt"}
+    if blocks.keys() != required:
+        raise ValueError("Expected exactly the four documented consumer files")
+    if blocks["moon.work"].strip() != 'members = ["library", "consumer"]':
+        raise ValueError("The consumer must reference the sibling library")
+    manifest = (work / "library" / "moon.mod").read_text(encoding="utf8")
+    fields = re.findall(r'^(name|version) = "([^"]+)"$', manifest, re.M)
+    identity = dict(fields)
+    if len(fields) != 2 or identity.keys() != {"name", "version"}:
+        raise ValueError("Expected a named, versioned local library")
+    module, version = identity["name"], identity["version"]
+    dependency = f'import {{ "{module}@{version}" }}'
+    if blocks["consumer/moon.mod"].splitlines() != [
+        'name = "example/consumer"', 'version = "0.1.0"', dependency
+    ]:
+        raise ValueError("The example must depend only on this library version")
+    if blocks["consumer/moon.pkg"].splitlines() != [
+        f'import {{ "{module}" }}', 'pkgtype(kind: "executable")'
+    ]:
+        raise ValueError("Import this library from the example executable")
+    for name, text in blocks.items():
+        (work / name).write_bytes(text.encode("utf8"))
+    for backend in backends:
+        p = subprocess.run(["moon", "run", ".", "--target", backend, "--release", "--frozen"],
+                           cwd=app, check=True, stdout=subprocess.PIPE, timeout=180)
         if p.stdout.splitlines() != [b"true", b"true"]:
             raise RuntimeError((backend, "documented consumer did not match", p.stdout[:150]))
         print(f"PASS consumer example from docs/consumer.md ({backend})")

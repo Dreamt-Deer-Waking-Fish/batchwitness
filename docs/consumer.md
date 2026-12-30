@@ -45,8 +45,8 @@ From the parent folder, run the following commands. 从父目录开始执行。
 
 ```sh
 cd consumer
-moon run . --target wasm-gc --release
-moon run . --target js --release
+moon run . --target wasm-gc --release --frozen
+moon run . --target js --release --frozen
 ```
 
 Each run prints two lines. 每次运行应输出两行。

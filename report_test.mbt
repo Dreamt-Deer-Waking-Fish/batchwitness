@@ -80,3 +80,27 @@ test "errors give a stable code without echoing token text or false negatives" {
   )
   assert_true(report("not a file").get("code") is Some(String("invalid_json")))
 }
+
+///|
+test "library reports enforce the wire limit without a CLI reader" {
+  let raw = document("[]", "[]")
+  let exact = raw + String::make(@batchwitness.WIRE_BUDGET - raw.length(), ' ')
+  assert_true(report(exact).get("status") is Some(String("ok")))
+  let over = report(exact + " ")
+  assert_eq(over.length(), 3)
+  assert_true(over.get("status") is Some(String("invalid")))
+  assert_true(over.get("code") is Some(String("wire_limit")))
+  assert_true(over.get("relation") is None)
+  for invalid in ["é", "😀", "\u{feff}" + raw] {
+    let bad = report(invalid)
+    assert_eq(bad.length(), 3)
+    assert_true(bad.get("status") is Some(String("invalid")))
+    assert_true(bad.get("code") is Some(String("non_ascii")))
+    assert_true(bad.get("relation") is None)
+  }
+  // A non-ASCII document is invalid regardless of how the caller counts bytes.
+  let mixed = raw +
+    String::make(@batchwitness.WIRE_BUDGET - raw.length() - 1, ' ') +
+    "é"
+  assert_true(report(mixed).get("status") is Some(String("invalid")))
+}
