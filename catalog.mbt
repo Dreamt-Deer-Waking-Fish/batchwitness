@@ -38,7 +38,7 @@ pub(all) enum RequestError {
 }
 
 ///|
-const MAX_ROWS : Int32 = 5
+const MAX_ROWS : Int32 = 8
 
 ///|
 const MAX_ITEMS : Int32 = 4096

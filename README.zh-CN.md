@@ -2,7 +2,7 @@
 
 Linux 清单列出了 GCC，macOS 清单列出了 Clang。单独查询各有一台，若要求在同一台同时提供两项，结果为空。打开[可执行测试](catalog_test.mbt)查看完整输入与预期值。
 
-这里处理同一有限域内可自由组合的非空请求。标识区分大小写，使用 1 到 128 个非空格可见 ASCII 字符，行名在一份清单内唯一。初始限制为每侧 5 行，每行和每个请求最多 4,096 项，单份清单的全部标识合计不超过 1 MiB。重复项在校验时计入成本，查询时去重等价。版本推断、互斥、容量与安装结果均不在模型内。
+这里处理同一有限域内可自由组合的非空请求。标识区分大小写，使用 1 到 128 个非空格可见 ASCII 字符，行名在一份清单内唯一。限制为每侧 8 行，每行和每个请求最多 4,096 项，单份清单的全部标识合计不超过 1 MiB。重复项在校验时计入成本，查询时去重等价。版本推断、互斥、容量与安装结果均不在模型内。
 
 安装 MoonBit 和 Node.js 后，在仓库根目录依次运行 `moon test --target wasm-gc` 和 `moon test --target js`。无需第三方运行包。
 
@@ -25,3 +25,5 @@ Linux 清单列出了 GCC，macOS 清单列出了 Clang。单独查询各有一�
 ## 导入清单
 
 见[完整输入和校验规则](docs/manifest.md)。将文件内容交给 `parse_manifest` 后比较 `manifest.before` 和 `manifest.after`，再用 `manifest.encode()` 导出有序、去重的清单。
+
+[重现两种压力样例](docs/measure.md) · [用另一种算法核验答案](docs/algorithm.md#rechecking-an-untrusted-claim)

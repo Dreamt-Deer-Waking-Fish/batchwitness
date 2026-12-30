@@ -79,8 +79,8 @@ test "limit raw rows and tokens before dropping duplicates" {
     is Err(TooManyItems("1")),
   )
   assert_true(
-    @batchwitness.catalog("ci", Array::make(6, row("a", [])), Independent)
-    is Err(TooManyRows(6)),
+    @batchwitness.catalog("ci", Array::make(9, row("a", [])), Independent)
+    is Err(TooManyRows(9)),
   )
   guard @batchwitness.catalog(
       "ci",

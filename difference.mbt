@@ -41,27 +41,26 @@ fn improves(a : Array[String], b : Array[String]) -> Bool {
 }
 
 ///|
-/// Test the extended tuple before copying a potentially losing prefix.
-fn better_extension(
-  previous : Array[String],
-  item : String,
-  best : Array[String],
+/// Within a source row, increasing integer positions are already lexical ranks.
+/// On equal total lengths only the prefix can improve a tie. After identical
+/// prefixes the appended name is the latest processed name, hence never earlier.
+fn earlier_prefix(
+  paths : Array[Int32],
+  a : Int32,
+  b : Int32,
+  n : Int32,
 ) -> Bool {
-  if previous.length() + 1 != best.length() {
-    return previous.length() + 1 < best.length()
-  }
-  for i, x in previous {
-    let cmp = x.lexical_compare(best[i])
-    if cmp != 0 {
-      return cmp < 0
+  for i in 0..<n {
+    if paths[a + i] != paths[b + i] {
+      return paths[a + i] < paths[b + i]
     }
   }
-  item.lexical_compare(best[previous.length()]) < 0
+  false
 }
 
 ///|
 /// Only called after compatible_inputs, which caps the target at eight rows.
-/// dp[s] is the best sorted prefix reaching the exact rejection mask s.
+/// The slice at s * width holds the best prefix for exact rejection mask s.
 /// A new mask includes all old bits, so a descending loop visits each item
 /// at most once per solution. Within a mask only its first name is needed.
 fn shortest(row : Row, dst : Catalog) -> Array[String]? {
@@ -74,14 +73,30 @@ fn shortest(row : Row, dst : Catalog) -> Array[String]? {
   if dst.rows.any(d => covered_by(row, d)) {
     return None
   }
+  guard dst.rows.length() <= 8 else { panic() }
   let full = (1 << dst.rows.length()) - 1
-  let dp : Array[Array[String]?] = Array::make(full + 1, None)
-  dp[0] = Some([])
+  let width = dst.rows.length()
+  let paths = Array::make((full + 1) * width, 0)
+  let lengths = Array::make(full + 1, width + 1)
+  lengths[0] = 0
   let seen = Array::make(full + 1, false)
-  for name in row.items {
+  // Each cursor advances at most once per target item across this source.
+  let cursors = Array::make(dst.rows.length(), 0)
+  for rank, name in row.items {
     let mut mask = 0
     for i, d in dst.rows {
-      if !holds(d, name) {
+      let mut j = cursors[i]
+      let mut present = false
+      while j < d.items.length() {
+        let cmp = d.items[j].lexical_compare(name)
+        if cmp >= 0 {
+          present = cmp == 0
+          break
+        }
+        j += 1
+      }
+      cursors[i] = if present { j + 1 } else { j }
+      if !present {
         mask = mask | (1 << i)
       }
     }
@@ -97,16 +112,30 @@ fn shortest(row : Row, dst : Catalog) -> Array[String]? {
       if next == s {
         continue
       }
-      guard dp[s] is Some(previous) else { continue }
-      if dp[next] is Some(best) && !better_extension(previous, name, best) {
+      let n = lengths[s]
+      if n >= width || n + 1 > lengths[next] {
         continue
       }
-      let path = previous.copy()
-      path.push(name)
-      dp[next] = Some(path)
+      // An incomplete path as long as an existing solution needs another item.
+      if next != full && n + 1 >= lengths[full] {
+        continue
+      }
+      let from = s * width
+      let dest = next * width
+      if n + 1 == lengths[next] && !earlier_prefix(paths, from, dest, n) {
+        continue
+      }
+      for i in 0..<n {
+        paths[dest + i] = paths[from + i]
+      }
+      paths[dest + n] = rank
+      lengths[next] = n + 1
     }
   }
-  dp[full]
+  if lengths[full] > width {
+    return None
+  }
+  Some(Array::makei(lengths[full], i => row.items[paths[full * width + i]]))
 }
 
 ///|

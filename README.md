@@ -14,7 +14,7 @@ assert_true(c.matching(["gcc"]) == Ok(["linux"]))
 assert_true(c.matching(["gcc", "clang"]) == Ok([]))
 ```
 
-The domain is finite. Every nonempty subset is allowed as a request. Repetitions carry no weight. No solver for versions, conflicts, resources or installation is implied. Supply case-sensitive printable ASCII identifiers of 1–128 bytes without spaces. IDs must be unique within a catalog. The initial limits are five rows, 4,096 raw items per row or request, and 1 MiB of identifier bytes per catalog. Duplicates count toward the input budget.
+The domain is finite. Every nonempty subset is allowed as a request. Repetitions carry no weight. No solver for versions, conflicts, resources or installation is implied. Supply case-sensitive printable ASCII identifiers of 1–128 bytes without spaces. IDs must be unique within a catalog. The limits are eight rows per side, 4,096 raw items per row or request, and 1 MiB of identifier bytes per catalog. Duplicates count toward the input budget.
 
 Run `moon test --target wasm-gc` and `moon test --target js` with the MoonBit toolchain and Node.js installed. See [the public tests](catalog_test.mbt). No external runtime packages are required.
 
@@ -37,3 +37,5 @@ A domain mismatch takes precedence over size. `PAIR_BUDGET` is an operation limi
 ## Read a file
 
 See [the complete manifest and validation rules](docs/manifest.md). Pass the file contents to `parse_manifest`, compare `manifest.before` with `manifest.after`, and call `manifest.encode()` for a stable normalized representation.
+
+[Run the sparse and dense stress cases](docs/measure.md) · [Check the answer with a second algorithm](docs/algorithm.md#rechecking-an-untrusted-claim)

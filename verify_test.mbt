@@ -36,12 +36,9 @@ fn expected(bits : Int32) -> ReadOnlyArray[String]? {
 }
 
 ///|
-test "exhaust ordered pairs of at most five distinct rows, including the empty row" {
+test "exhaust ordered pairs of all families of distinct rows, including the empty row" {
   let families : Array[(@batchwitness.Catalog, Int32)] = []
   for f in 0..<256 {
-    if f.popcnt() > 5 {
-      continue
-    }
     let rows = []
     if (f & 128) != 0 {
       rows.push(row("0", []))
@@ -53,7 +50,7 @@ test "exhaust ordered pairs of at most five distinct rows, including the empty r
     }
     families.push((inventory(rows), language(f)))
   }
-  assert_eq(families.length(), 219)
+  assert_eq(families.length(), 256)
   let mut total = 0
   for (a, la) in families {
     for (b, lb) in families {
@@ -77,7 +74,7 @@ test "exhaust ordered pairs of at most five distinct rows, including the empty r
       total += 1
     }
   }
-  assert_eq(total, 47961)
+  assert_eq(total, 65536)
 }
 
 ///|

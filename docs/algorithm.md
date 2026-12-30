@@ -17,7 +17,7 @@ First take a single source row. For each name x, mark the target rows missing x.
 3. The table for mask s holds the shortest, then lexicographically first, tuple whose union equals s. Start with an empty tuple at zero. Extend a tuple only when the union gains a bit. Descending numeric order visits the new state before its predecessor, preventing same-pass reuse. Future choices are independent of how the same mask was reached. Appending the same later names preserves cardinality and equal-length lexical order.
 4. Every useful step gains a bit, so the tuple has at most b entries with b target rows. Compare the best full-mask tuple across **all** source rows. A length-one solution is final for its row only. Replay the final request against both original catalogs and return every origin and each destination's full set of missing names.
 
-For one source with m names, b nonempty or empty targets, and longest target length q, constructing masks uses O(m b log(q+2)) bounded string comparisons. At most d = min(m, 2^b − 1) different nonzero masks survive. The table uses O(b 2^b) live entries including stored names and up to O(d b 2^b) work including copies and tie breaks, plus scans to test coverage and replay the answer. This is exponential in the number of target rows. Adding a row limit is part of the contract.
+For one source with m names, b nonempty or empty targets, and longest target length q, constructing masks uses O(m b + b q) bounded string comparisons with one monotone cursor per destination row. At most d = min(m, 2^b − 1) different nonzero masks survive. The table uses O(b 2^b) live entries including stored names and up to O(d b 2^b) work including copies and tie breaks, plus scans to test coverage and replay the answer. This is exponential in the number of target rows. Adding a row limit is part of the contract.
 
 ### A counterexample to greedy selection
 
@@ -32,3 +32,11 @@ Fix a source row. Partition the destination rows into blocks, assigning each row
 A superset minimum transform finds the smallest possible representative of every block. For a set of destinations choose its lowest bit as a pivot, try every sub-block containing the pivot, and solve the complement. Inserting the same name into two equal-length sorted tuples preserves lexical order. The dynamic program considers O(3^b) block choices per row with additional bounded tuple work. It is a full recheck, not a constant-time certificate.
 
 The [small-domain oracle](../verify_test.mbt) instead represents every nonempty request directly as a bit. It compares every ordered pair of the distinct-row families, including empty families and empty rows. Separate tests attempt to forge targets, omit missing names, and supply a longer irreducible request or an equally short but noncanonical request.
+
+### Bound on the optimized table
+
+A destination count b needs at most b positions because every extension marks a previously unmarked destination. For b = 8 the path table contains 2,048 integer cells. Unreachable states have length b + 1, so unused cells never participate in a comparison. The ranks follow one source row's sorted names exactly. If equal-length paths share the complete candidate prefix, the newly scanned last item cannot be earlier than the stored one. Paths from different source rows are compared as names, never as ranks from separate rows.
+
+The forward cursor consumes a matching item immediately since the next source name is strictly greater. Only validated catalogs reach this loop. The verifier uses a separate membership map and a partition recurrence on the same validated snapshots.
+
+If a full answer of length k already exists on this source row, a partial state of length at least k cannot help. It needs another item to finish. The loop still checks all transitions to the full state, including equal-length ties.
