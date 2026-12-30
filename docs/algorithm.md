@@ -22,3 +22,13 @@ For one source with m names, b nonempty or empty targets, and longest target len
 ### A counterexample to greedy selection
 
 For five targets let the missing-row sets of e1, e2, e3, e4 and e5 be 124, 123, 45, 3 and 5. Choosing e1 on the first tie leaves both 3 and 5 to cover. The triple e1/e4/e5 is irreducible under deletion, yet e2/e3 suffice. See [the executable test](../difference_test.mbt).
+
+### Rechecking an untrusted claim
+
+Run `verify(before, after, changes.lost)` and `verify(after, before, changes.gained)` separately. The verifier recomputes the optimum. It also checks a claim of no change. It trusts the validated snapshot representation. It does not call the primary solver, its mask construction, its binary search, or its tie comparator.
+
+Fix a source row. Partition the destination rows into blocks, assigning each row to a requested name that it lacks. A block is possible when a common absent name belongs to the source. Conversely, selecting a name for each possible block gives a witness. If two blocks use the same name, they can be merged, so repetition never survives in a minimum partition. The empty destination needs one name under the nonempty-request rule.
+
+A superset minimum transform finds the smallest possible representative of every block. For a set of destinations choose its lowest bit as a pivot, try every sub-block containing the pivot, and solve the complement. Inserting the same name into two equal-length sorted tuples preserves lexical order. The dynamic program considers O(3^b) block choices per row with additional bounded tuple work. It is a full recheck, not a constant-time certificate.
+
+The [small-domain oracle](../verify_test.mbt) instead represents every nonempty request directly as a bit. It compares every ordered pair of the distinct-row families, including empty families and empty rows. Separate tests attempt to forge targets, omit missing names, and supply a longer irreducible request or an equally short but noncanonical request.
