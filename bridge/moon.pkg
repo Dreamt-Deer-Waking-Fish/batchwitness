@@ -1,0 +1,5 @@
+import {
+  "Dreamt-Deer-Waking-Fish/batchwitness",
+}
+
+pkgtype(kind: "foreign_library")

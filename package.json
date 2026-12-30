@@ -1,0 +1,6 @@
+{
+  "name": "batchwitness-local-tools",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}

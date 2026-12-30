@@ -23,4 +23,4 @@ Identifiers use 1 to 128 bytes in the inclusive range 0x21 through 0x7e after JS
 
 A flat object has a separate limit of 37 field separators (five top-level fields and at most 16 two-field rows). The preflight also limits any quoted token to 768 raw bytes, allowing all 128 ASCII bytes to use six-byte escapes, and any unquoted scalar to 32 characters. It may reject an over-budget shape before the parser diagnoses a syntax error. The length check runs first on UTF-16 code units. For any accepted ASCII transport this equals its byte length.
 
-After syntax checks the version takes priority over the precise v1 shape. A malformed shared domain yields `InvalidNamespace`. Call `manifest(before, after)` to apply the same pairing checks without parsing a file.
+The bounded lexical checks and syntax parser run before any version dispatch, including for future formats. After these checks the version takes priority over the precise v1 shape. A malformed shared domain yields `InvalidNamespace`. Call `manifest(before, after)` to apply the same pairing checks without parsing a file.

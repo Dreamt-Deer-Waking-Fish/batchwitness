@@ -43,3 +43,7 @@ See [the complete manifest and validation rules](docs/manifest.md). Pass the fil
 ## Plan a repair
 
 `restore(before, after)` gives the fewest added target cells that preserve **all** old requests. One cell may repair several requests. With no destinations a nonempty demand returns `NoDestination`. The optimum ignores operational capacity. Check `plan.fits_limits()` before applying it to a normalized catalog. [Proof, ties and limitations](docs/repair.md) · [Direct replay tests](repair_test.mbt)
+
+## Audit a change in one command
+
+Build with `moon build --target js --release`, then run `node tools/batchwitness.mjs examples/first.json` (Node 20+). Each pair of tools still works on paper, but the three together no longer fit. Look for `reduced`, the three names in `lost.request` and one suggested addition. Add `--fail-on-loss` before the filename to turn a loss into exit 1. The library entry point is `audit_json`. [Report, replay and exit codes](docs/report.md)

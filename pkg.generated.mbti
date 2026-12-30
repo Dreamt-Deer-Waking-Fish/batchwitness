@@ -10,6 +10,8 @@ pub const PAIR_BUDGET : Int32 = 1048576
 
 pub const WIRE_BUDGET : Int32 = 3145728
 
+pub fn audit_json(String) -> String
+
 pub fn catalog(String, Array[Row], Semantics) -> Result[Catalog, Problem]
 
 pub fn coverage(Catalog, Catalog) -> Result[Coverage, CompareError]

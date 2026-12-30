@@ -31,3 +31,7 @@ Linux 清单列出了 GCC，macOS 清单列出了 Clang。单独查询各有一�
 ## 计算最少补项
 
 `restore(before, after)` 计算在现有目标行上最少加多少个条目，才能接住**全部旧请求**。共用一个缺口时只补一次。若无目标行且仍有请求，返回 `NoDestination`。计算不含安装和容量限制。按规范化清单重放前先查 `plan.fits_limits()`。并列时先减少超宽行，再减少新增字节。若仍超限，花费更多的方案可能可用。[最优性、并列和限制](docs/repair.md) · [直接枚举与回放](repair_test.mbt)
+
+## 从文件审计一次变更
+
+安装 MoonBit 和 Node 20 以上版本，先运行 `moon build --target js --release`，再运行 `node tools/batchwitness.mjs examples/first.json`。新清单能分别满足任意两项，但没有一行同时列出全部三项。输出的 `relation` 为 `reduced`，`lost.request` 有三个名字，恢复旧请求集合只需补一格。文件名前加 `--fail-on-loss` 可让旧请求失效时返回退出码 1。库入口为 `audit_json`。[报告字段、补项验证与退出码](docs/report.md)
