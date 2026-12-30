@@ -61,31 +61,44 @@ def partition(rows, names):
     return totals, best
 
 
-def check_oracle():
-    """Check grouping, convolution and lexical tie breaks without grouping."""
+def direct_cases():
     rng = Random(7843)
     vocab = list("!AB") + ["a", "aa", "ab", "x", "y", "~"]
-    runs = 0
     for left in range(9):
         for right in range(9):
             rows = {(side, str(i)): {v for v in vocab if rng.randrange(3)}
                     for side, size in (("before", left), ("after", right)) for i in range(size)}
-            a, b = ([s for (tag, _), s in rows.items() if tag == side] for side in ("before", "after"))
-            for names in (set().union(*a, *b), set().union(*a) & set().union(*b)):
-                count = {k: [0] * 9 for k in ("neither", "lost", "gained", "kept")}
-                first = {}
-                for size in range(1, len(names) + 1):
-                    for request in combinations(sorted(names), size):
-                        old = any(set(request) <= r for r in a)
-                        new = any(set(request) <= r for r in b)
-                        key = ("kept" if new else "lost") if old else ("gained" if new else "neither")
-                        first.setdefault(key, list(request))
-                        count[key][0] += 1
-                        if size <= 8:
-                            count[key][size] += 1
-                if partition(rows, names) != (count, first):
-                    raise AssertionError(("support oracle vs enumeration", left, right, names))
-                runs += 1
+            yield rows
+    # Several nonzero sizes beyond eight. Keep the 81 seeded cases above.
+    full = set("abcdefghijkl")
+    short = set("abcdefgh")
+    for a, b in [([full], [short]), ([short], [full]),
+                 ([full - {"a"}, full - {"b"}], [full - {"c"}, full - {"d"}]),
+                 ([full, full], [full, set()])]:
+        yield {(side, str(i)): items for side, seq in (("before", a), ("after", b))
+               for i, items in enumerate(seq)}
+
+
+def check_oracle():
+    """Check grouping, convolution and lexical tie breaks without grouping."""
+    runs = 0
+    for rows in direct_cases():
+        a, b = ([s for (tag, _), s in rows.items() if tag == side] for side in ("before", "after"))
+        for names in (set().union(*a, *b), set().union(*a) & set().union(*b)):
+            count = {k: [0] * 9 for k in ("neither", "lost", "gained", "kept")}
+            first = {}
+            for size in range(1, len(names) + 1):
+                for request in combinations(sorted(names), size):
+                    old = any(set(request) <= r for r in a)
+                    new = any(set(request) <= r for r in b)
+                    key = ("kept" if new else "lost") if old else ("gained" if new else "neither")
+                    first.setdefault(key, list(request))
+                    count[key][0] += 1
+                    if size <= 8:
+                        count[key][size] += 1
+            if partition(rows, names) != (count, first):
+                raise AssertionError(("support oracle vs enumeration", rows, names))
+            runs += 1
     print(f"PASS support oracle vs direct enumeration for {runs} scopes")
 
 

@@ -56,6 +56,53 @@ const empty = JSON.parse(check([mode, gate, '-'], JSON.stringify({...input,befor
 assert.deepEqual(empty.full, empty.retained)
 assert.ok(empty.full.bySize.every(s => s.possible === '0'))
 
+// Exercise the real CLI and validators at both exact decimal limits. All
+// sixteen 4096-item rows are disjoint, including across the two sides.
+const rows = Array.from({length:16}, (_,i) => ({
+  id:String(i % 8), items:Array.from({length:4096}, (_,j) => String(i*4096+j))
+}))
+const maximum = {...input, before:rows.slice(0,8), after:rows.slice(8)}
+const max = JSON.parse(check([mode, gate, '-'], JSON.stringify(maximum), 1))
+assert.equal(validateImpact(max, maximum), true)
+assert.equal(max.full.names,65536)
+assert.equal(max.retained.names,0)
+assert.equal(max.full.bySize[7].possible,'8435937701339247225663743728803840')
+assert.equal(max.full.bySize[7].lost,'15612714700647365204766720')
+assert.equal(max.full.bySize[7].gained,max.full.bySize[7].lost)
+const expectedTotal = String(8n * ((1n << 4096n) - 1n))
+assert.equal(expectedTotal.length,1234)
+assert.deepEqual(max.full.totals,{kept:'0',lost:expectedTotal,gained:expectedTotal})
+const gateCase = (a,b) => {
+  const manifest = {...input,before:[{id:'r',items:[...a]}],after:[{id:'r',items:[...b]}]}
+  const report = JSON.parse(check([mode, gate, '-'],JSON.stringify(manifest),1))
+  assert.equal(report.retained.names,b.length)
+  assert.equal(report.retained.lost,null)
+  assert.equal(report.retained.totals.kept,String((1n<<BigInt(b.length))-1n))
+  assert.equal(report.full.totals.lost,String((1n<<BigInt(new Set(a).size))-(1n<<BigInt(b.length))))
+  return report
+}
+assert.deepEqual(gateCase('ab','a').full.lost.request,['b'])
+assert.equal(gateCase('abcdefghh','abcdefg').full.names,8)
+assert.equal(gateCase('abcdefghijkl','abcdefgh').full.bySize[7].lost,'494')
+assert.equal(gateCase('abcdefghijkl','abcdefghij').retained.bySize[7].kept,'45')
+
+// The other extreme has fully overlapping support, 65536 raw entries
+// and exactly 1 MiB of identifiers, including both domains and all IDs.
+const common = Array.from({length:4096}, (_,i) => String(i).padStart(i < 2 ? 15 : 16,'_'))
+const side = Array.from({length:8}, (_,i) => ({id:String(i),items:common}))
+const overlap = {...input,domain:'coverage',before:side,after:side}
+assert.equal(16*common.join('').length + 2*overlap.domain.length + 16,1048576)
+const packed = JSON.stringify(overlap).padEnd(3145728,' ')
+assert.equal(packed.length,3145728)
+const exact = JSON.parse(check([mode,gate,'-'],packed,0))
+assert.deepEqual(exact.full,exact.retained)
+assert.deepEqual(exact.full.totals,{kept:String((1n<<4096n)-1n),lost:'0',gained:'0'})
+assert.equal(exact.full.bySize[7].kept,'1951589337580920650595840')
+check([mode,'-'],JSON.stringify(overlap).replace(common[0],common[0]+'x'),2,'pair_budget')
+check([mode,'-'],JSON.stringify({...input,before:[{id:'r',items:Array(4097).fill('x')}]}),2,'item_limit')
+check([mode,'-'],raw.replace('cmake','x'.repeat(129)),2,'invalid_item')
+check([mode,'-'],raw.replace('cmake','\\u0078'.repeat(128)+'x'),2,'structure_limit')
+
 function corrupt(base, op) {
   const r = structuredClone(base)
   op(r)
@@ -168,8 +215,14 @@ const mock = r => writeFileSync(bridge,
   'export const wireBudget=()=>3145728; export const impact=()=>' + JSON.stringify(JSON.stringify(r)))
 try {
   copyFileSync(join(cwd, 'tools', 'batchwitness.mjs'), entry)
-  copyFileSync(join(cwd, 'tools', 'impact_contract.mjs'), contract)
   check([mode, '-'], raw, 3, 'build_required', sandbox)
+  mock(baseline)
+  check([mode, '-'], raw, 3, 'engine_error', sandbox)
+  copyFileSync(join(cwd, 'tools', 'impact_contract.mjs'), contract)
+  unlinkSync(bridge)
+  check([mode, '-'], raw, 3, 'build_required', sandbox)
+  writeFileSync(bridge, "import './missing-dependency.mjs'")
+  check([mode, '-'], raw, 3, 'engine_error', sandbox)
   writeFileSync(bridge, 'export const wireBudget=()=>3145728; export const audit=x=>x')
   check([mode, '-'], raw, 3, 'engine_error', sandbox)
   mock(baseline)

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync } from 'node:fs'
 
 const args = process.argv.slice(2)
 // Pick the envelope even for usage errors. A name following -- is literal.
@@ -67,8 +67,9 @@ async function run() {
   let result = fail('usage')
   if (args.length === 1 && args[0] && (literal || args[0] === '-' || !args[0].startsWith('-'))) {
     let audit, cap, engine, validate
+    const bridge = new URL('../_build/js/release/build/bridge/bridge.js',import.meta.url)
     try {
-      engine = await import('../_build/js/release/build/bridge/bridge.js')
+      engine = await import(bridge.href)
       audit = impact ? engine.impact : engine.audit
       validate = impact ? (await import('./impact_contract.mjs')).validateImpact
         : (await import('./audit_contract.mjs')).validateAudit
@@ -78,7 +79,9 @@ async function run() {
         throw new Error('bridge')
       }
     } catch (error) {
-      const code = error.code === 'ERR_MODULE_NOT_FOUND' ? 'build_required' : 'engine_error'
+      // A missing contract cannot be repaired by rebuilding the MoonBit bridge.
+      const code = !engine && error?.code === 'ERR_MODULE_NOT_FOUND' && !existsSync(bridge)
+        ? 'build_required' : 'engine_error'
       console.log(JSON.stringify(fail(code, 'internal')))
       process.exitCode = 3
       return

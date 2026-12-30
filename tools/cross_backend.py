@@ -7,7 +7,7 @@ import subprocess
 import hashlib
 import re
 import sys
-from report_checks import read_report, same_report
+from report_checks import check_comparator, read_report, same_report
 from check_impact import check_impact, check_oracle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +38,20 @@ def samples():
         "after": [{"id": "z", "items": list(map(str, range(4096)))}]}), 0
     yield "multi-loss", json.dumps({**m, "before": [{"id": s, "items": [s]} for s in "ab"],
         "after": [{"id": "x", "items": ["c"]}]}), 0
+    for label, a, b in [
+        ("only-private-loss", ["ab"], ["a"]),
+        ("dedup-nine", ["abcdefghh"], ["abcdefg"]),
+        ("narrow-retained", ["abcdefghijkl"], ["abcdefgh"]),
+        ("retained-tail", ["abcdefghijkl"], ["abcdefghij"]),
+        ("opposite-splits", ["bcdefghijkl", "acdefghijkl"], ["abdefghijkl", "abcefghijkl"]),
+    ]:
+        yield label, json.dumps({**m, **{
+            side: [{"id": str(i), "items": list(items)} for i, items in enumerate(seq)]
+            for side, seq in (("before", a), ("after", b))}}), 0
+    # Longest legal identifiers, written entirely as escaped ASCII.
+    token = "U" * 128
+    escaped = {**m, "domain": token, "before": [{"id": token, "items": [token]}]}
+    yield "escaped-width", json.dumps(escaped).replace(token, r"\u0055" * 128), 0
     yield "escaped-non-ascii", json.dumps({**m, "domain": "\u4e2d"}), 2
     yield "duplicate", '{"a":1,"\\u0061":2}', 2
     yield "shape", json.dumps({**m, "semantics": "exclusive"}), 2
@@ -101,6 +115,7 @@ def check_consumer(work, app, source=ROOT, *, backends=("wasm-gc", "js")):
 
 
 def check(include_demo=False):
+    check_comparator()
     check_oracle()
     cases = list(samples())
     (ROOT / "_build").mkdir(exist_ok=True)

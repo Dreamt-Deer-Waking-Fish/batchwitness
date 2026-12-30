@@ -166,9 +166,15 @@ const mock = text => writeFileSync(bridge,
 mkdirSync(join(sandbox, 'tools'))
 mkdirSync(dir, { recursive: true })
 copyFileSync(join(cwd, 'tools', 'batchwitness.mjs'), entry)
-copyFileSync(join(cwd, 'tools', 'audit_contract.mjs'), contract)
 try {
   check(['-'], sample, 3, 'build_required', sandbox)
+  mock(JSON.stringify(file))
+  check(['-'], sample, 3, 'engine_error', sandbox)
+  copyFileSync(join(cwd, 'tools', 'audit_contract.mjs'), contract)
+  unlinkSync(bridge)
+  check(['-'], sample, 3, 'build_required', sandbox)
+  writeFileSync(bridge, "import './missing-dependency.mjs'")
+  check(['-'], sample, 3, 'engine_error', sandbox)
   const source = join(sandbox, '-')
   const outside = spawnSync(process.execPath, [join(cwd,'tools','batchwitness.mjs'), '-'],
     {cwd: sandbox, input: sample, encoding:'utf8', timeout:30000})

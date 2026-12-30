@@ -2,7 +2,7 @@
 /// A deliberately different model: each bit names one item, not one row.
 /// Enumerate requests directly and test containment against every raw row.
 fn item_vocabulary() -> Array[String] {
-  ["!", "A", "B", "a", "aa", "ab", "v", "x", "~"]
+  ["!", "A", "B", "a", "aa", "ab", "v", "x", "~", "~!", "~a", "~~"]
 }
 
 ///|
@@ -104,7 +104,9 @@ fn check_direct_scope(
   scope : @batchwitness.ImpactScope,
 ) -> Unit raise {
   assert_eq(scope.names, universe.popcnt())
-  let buckets = Array::makei(10, _ => Array::make(4, 0))
+  let buckets = Array::makei(item_vocabulary().length() + 1, _ => {
+    Array::make(4, 0)
+  })
   let mut lost = 0
   let mut gained = 0
   // Enumerate every nonempty subset, including those accepted by neither.
@@ -195,6 +197,16 @@ test "all 81 row counts, empty and duplicate rows, and a first change at size ei
   check_direct_pair(all, split)
   check_direct_pair(split, all)
   check_direct_pair([511, 511, 128, 0, 0, 0, 0, 0], split)
+}
+
+///|
+test "all nonempty subsets through size twelve, including tails beyond eight" {
+  // 4095 is the complete twelve-name row. One side can lose only its
+  // private names, or both sides can split shared names in different ways.
+  check_direct_pair([4095], [255])
+  check_direct_pair([255], [4095])
+  check_direct_pair([4094, 4093], [4091, 4087])
+  check_direct_pair([4095, 4095], [4095, 0])
 }
 
 ///|

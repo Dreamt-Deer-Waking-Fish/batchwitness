@@ -108,6 +108,36 @@ test "impact uses exact decimal strings even above the safe JSON integer range" 
 }
 
 ///|
+test "the public impact wire counts all sixteen disjoint full rows" {
+  let side = (offset : Int32) => {
+    Array::makei(8, i => {
+      let items = Array::makei(4096, j => ((i + offset) * 4096 + j).to_string())
+      row(i.to_string(), items)
+    })
+  }
+  guard @batchwitness.manifest(inventory(side(0)), inventory(side(8))) is Ok(m) else {
+    fail("input")
+  }
+  let obj = impact_document(m.encode())
+  guard obj.get("full") is Some(Object(full)) &&
+    full.get("totals") is Some(Object(totals)) &&
+    totals.get("lost") is Some(String(lost)) &&
+    full.get("bySize") is Some(Array(sizes)) &&
+    sizes[7] is Object(eight) else {
+    fail("full size impact")
+  }
+  assert_eq(full.get("names"), Some(Json::number(65536.0)))
+  assert_eq(lost.length(), 1234)
+  assert_eq(totals.get("lost"), totals.get("gained"))
+  assert_true(totals.get("kept") is Some(String("0")))
+  assert_true(
+    eight.get("possible") is Some(String("8435937701339247225663743728803840")),
+  )
+  assert_true(eight.get("lost") is Some(String("15612714700647365204766720")))
+  assert_eq(eight.get("lost"), eight.get("gained"))
+}
+
+///|
 test "impact invalid responses have only the original input code and their own tag" {
   let a =
     #|[{"id":"z","items":["name"]},{"id":"z","items":[]}]
