@@ -35,3 +35,7 @@ Linux 清单列出了 GCC，macOS 清单列出了 Clang。单独查询各有一�
 ## 从文件审计一次变更
 
 安装 MoonBit 和 Node 20 以上版本，先运行 `moon build --target js --release`，再运行 `node tools/batchwitness.mjs examples/first.json`。新清单能分别满足任意两项，但没有一行同时列出全部三项。输出的 `relation` 为 `reduced`，`lost.request` 有三个名字，恢复旧请求集合只需补一格。文件名前加 `--fail-on-loss` 可让旧请求失效时返回退出码 1。库入口为 `audit_json`。[报告字段、补项验证与退出码](docs/report.md)
+
+## 在不同输入上复算
+
+[八个示例及其原始来源](examples/README.md)涉及构建工具、两版锁文件的 wheel 文件名，以及假设的路径分组。依次试试 Ubuntu 三项投影、同一时点的更大提取范围和当天稍后的清单。最短失效请求分别为三项、两项、一项。前两次变的是提取范围，最后一次变的是时点。构建 JS 后运行 `python tools/check_examples.py` 即可在本地双向核对，另用独立搜索检查最少补项。

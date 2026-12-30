@@ -1,0 +1,2 @@
+# Optional, only for regenerating the pinned wheel projections on Python 3.11.
+packaging==26.2

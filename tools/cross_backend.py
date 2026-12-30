@@ -68,7 +68,7 @@ def check():
     for label, raw, status in cases:
         # Use quoted ASCII chunks, including literal backslashes. Never interpret input as code.
         chunks = [json.dumps(raw[i:i + 1024]) for i in range(0, len(raw), 1024)]
-        code.append('  println(@batchwitness.audit_json([' + ",".join(chunks) + '].join("")))')
+        code.append('  println(@batchwitness.audit_json([' + ",\n    ".join(chunks) + '].join("")))')
         p = subprocess.run(["node", "tools/batchwitness.mjs", "-"], cwd=ROOT,
                            input=raw.encode("ascii"), capture_output=True, timeout=60)
         if p.returncode != status or p.stderr:

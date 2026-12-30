@@ -47,3 +47,7 @@ See [the complete manifest and validation rules](docs/manifest.md). Pass the fil
 ## Audit a change in one command
 
 Build with `moon build --target js --release`, then run `node tools/batchwitness.mjs examples/first.json` (Node 20+). Each pair of tools still works on paper, but the three together no longer fit. Look for `reduced`, the three names in `lost.request` and one suggested addition. Add `--fail-on-loss` before the filename to turn a loss into exit 1. The library entry point is `audit_json`. [Report, replay and exit codes](docs/report.md)
+
+## Compare real snapshots and hypothetical policies
+
+[Eight fixtures with sources, expected outputs and caveats](examples/README.md) exercise three decisions. Check one environment for an entire tool request, compare wheel filenames across two locks, or decide whether one group should cover both changed paths. Try the projection, the larger extraction and the later Ubuntu snapshot in that order. The shortest loss has three, two and one members respectively. Only the input changed. Run `python tools/check_examples.py` after the JS build for forward and reverse replay, including a separate minimum-insertion search. The checked-in inputs work offline.

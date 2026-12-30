@@ -1,0 +1,52 @@
+{
+  "format": "batchwitness/1",
+  "domain": "runner/three-v1",
+  "semantics": "independent",
+  "before": [
+    {
+      "id": "2204",
+      "items": [
+        "CMake%203.31.6",
+        "Gradle%209.9.1"
+      ]
+    },
+    {
+      "id": "2404",
+      "items": [
+        "CMake%203.31.6",
+        "GNU%20C++%2014.x",
+        "Gradle%209.9.1"
+      ]
+    },
+    {
+      "id": "2604",
+      "items": [
+        "GNU%20C++%2014.x",
+        "Gradle%209.9.1"
+      ]
+    }
+  ],
+  "after": [
+    {
+      "id": "2204",
+      "items": [
+        "CMake%203.31.6",
+        "Gradle%209.9.1"
+      ]
+    },
+    {
+      "id": "2404",
+      "items": [
+        "CMake%203.31.6",
+        "GNU%20C++%2014.x"
+      ]
+    },
+    {
+      "id": "2604",
+      "items": [
+        "GNU%20C++%2014.x",
+        "Gradle%209.9.1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "format": "batchwitness/1",
+  "domain": "wheel/focus-v1",
+  "semantics": "independent",
+  "before": [
+    {
+      "id": "L11",
+      "items": [
+        "ray"
+      ]
+    },
+    {
+      "id": "L12",
+      "items": [
+        "ray"
+      ]
+    },
+    {
+      "id": "L13",
+      "items": [
+        "pyyaml-ft",
+        "ray"
+      ]
+    },
+    {
+      "id": "L14",
+      "items": [
+        "ray"
+      ]
+    },
+    {
+      "id": "W11",
+      "items": [
+        "pywin32",
+        "ray"
+      ]
+    },
+    {
+      "id": "W12",
+      "items": [
+        "pywin32",
+        "ray"
+      ]
+    },
+    {
+      "id": "W13",
+      "items": [
+        "pywin32",
+        "pyyaml-ft"
+      ]
+    },
+    {
+      "id": "W14",
+      "items": [
+        "pywin32"
+      ]
+    }
+  ],
+  "after": [
+    {
+      "id": "L11",
+      "items": [
+        "ray"
+      ]
+    },
+    {
+      "id": "L12",
+      "items": [
+        "ray"
+      ]
+    },
+    {
+      "id": "L13",
+      "items": [
+        "pyyaml-ft",
+        "ray"
+      ]
+    },
+    {
+      "id": "L14",
+      "items": [
+        "ray"
+      ]
+    },
+    {
+      "id": "W11",
+      "items": [
+        "pywin32",
+        "ray"
+      ]
+    },
+    {
+      "id": "W12",
+      "items": [
+        "pywin32",
+        "ray"
+      ]
+    },
+    {
+      "id": "W13",
+      "items": [
+        "pywin32",
+        "pyyaml-ft",
+        "ray"
+      ]
+    },
+    {
+      "id": "W14",
+      "items": [
+        "pywin32",
+        "ray"
+      ]
+    }
+  ]
+}

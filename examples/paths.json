@@ -1,0 +1,28 @@
+{
+  "format": "batchwitness/1",
+  "domain": "path/two-groups-v1",
+  "semantics": "independent",
+  "before": [
+    {
+      "id": "combined",
+      "items": [
+        "integration-cli/docker_api_network_test.go",
+        "integration/network/network_linux_test.go"
+      ]
+    }
+  ],
+  "after": [
+    {
+      "id": "integration",
+      "items": [
+        "integration/network/network_linux_test.go"
+      ]
+    },
+    {
+      "id": "integration-cli",
+      "items": [
+        "integration-cli/docker_api_network_test.go"
+      ]
+    }
+  ]
+}
