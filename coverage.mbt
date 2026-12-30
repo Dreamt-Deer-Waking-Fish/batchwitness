@@ -9,6 +9,7 @@ pub const PAIR_BUDGET : Int32 = 1048576
 pub(all) enum CompareError {
   DifferentDomains(String, String)
   PairTooLarge(Int32)
+  MatrixTooWide(Int32)
 }
 
 ///|
@@ -18,6 +19,10 @@ fn compatible_inputs(a : Catalog, b : Catalog) -> Result[Unit, CompareError] {
   }
   if a.bytes > PAIR_BUDGET - b.bytes {
     return Err(PairTooLarge(a.bytes + b.bytes))
+  }
+  // Also defend the solver if the catalog storage limit ever increases.
+  if a.rows.length() > 8 || b.rows.length() > 8 {
+    return Err(MatrixTooWide(8))
   }
   Ok(())
 }

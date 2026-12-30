@@ -29,3 +29,7 @@ Call `@batchwitness.coverage(before, after)`. A forward route records every new 
 Both inventories must use the same domain. The pair budget sums both raw identifier counts, including both domain strings, and is inclusive at 1 MiB. Monetary cost, package installation and version comparisons are outside this relation.
 
 A domain mismatch takes precedence over size. `PAIR_BUDGET` is an operation limit, so a catalog over 512 KiB cannot be compared even to itself. This returns an error with the measured pair size, never a semantic judgment. `Equivalent` means equal nonempty request families. Empty rows and redundant copies may differ.
+
+## Find a minimal change
+
+`differences(before, after)` returns `lost` and `gained` separately. Each present witness lists the smallest request by item count, all accepting origins and every missing item per destination. Ties use the lexicographically first sorted tuple. [Algorithm and counterexample](docs/algorithm.md) · [Tests](difference_test.mbt)

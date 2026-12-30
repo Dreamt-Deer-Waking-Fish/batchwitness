@@ -12,6 +12,8 @@ pub fn catalog(String, Array[Row], Semantics) -> Result[Catalog, Problem]
 
 pub fn coverage(Catalog, Catalog) -> Result[Coverage, CompareError]
 
+pub fn differences(Catalog, Catalog) -> Result[Changes, CompareError]
+
 // Errors
 
 // Types and methods
@@ -22,9 +24,16 @@ pub fn Catalog::matching(Self, Array[String]) -> Result[Array[String], RequestEr
 pub fn Catalog::snapshot(Self) -> Array[Row]
 
 #derive(Eq, @debug.Debug)
+pub struct Changes {
+  lost : Witness?
+  gained : Witness?
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum CompareError {
   DifferentDomains(String, String)
   PairTooLarge(Int32)
+  MatrixTooWide(Int32)
 }
 
 #derive(Eq, @debug.Debug)
@@ -44,6 +53,12 @@ pub(all) enum Problem {
   TooManyItems(String)
   InvalidItem(String, Int32)
   SizeLimit
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Rejection {
+  target : String
+  missing : ReadOnlyArray[String]
 }
 
 #derive(Eq, @debug.Debug)
@@ -78,6 +93,13 @@ pub(all) struct Row {
 pub(all) enum Semantics {
   Independent
   Constrained
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Witness {
+  request : ReadOnlyArray[String]
+  origins : ReadOnlyArray[String]
+  rejected : ReadOnlyArray[Rejection]
 }
 
 // Type aliases

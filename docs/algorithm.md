@@ -1,0 +1,24 @@
+# Which requests moved?
+
+A row is a named finite set. A catalog accepts a nonempty request if some **single** row contains every requested name. Every subset is allowed. Features are independent predicates fixed by the caller. The same token must mean the same thing across the two catalogs.
+
+### Coverage
+
+If a row is contained in another, every request on the first works on the second. Conversely, a nonempty row is itself a valid request. Thus comparing each nonempty source row with all target rows decides inclusion. An empty source row is recorded as vacant even if the destination has no rows. This argument fails when a row cannot legally be requested in full, for example if two entries are mutually exclusive.
+
+Rows are sorted at construction. Testing one pair uses a merge scan in O(p+q) string comparisons for row lengths p and q. The returned routes keep every accepting row ID, including duplicate inventories under distinct IDs.
+
+### One smallest change
+
+First take a single source row. For each name x, mark the target rows missing x. A request fails everywhere exactly when its masks together mark every target. The problem on this row is minimum set cover over target indices. Source names can number in the thousands, but the mask width only counts target rows.
+
+1. Skip a covered row. A vacant source cannot witness change. With no target rows, choose the first name of a nonempty source. An empty request is never a witness.
+2. Visit names in ascending ASCII order. Ignore zero masks. Retain only the first name for each mask. Two equal masks in a shortest request would make one name redundant. Replacing the later name with the earlier one preserves feasibility and improves the tie break.
+3. The table for mask s holds the shortest, then lexicographically first, tuple whose union equals s. Start with an empty tuple at zero. Extend a tuple only when the union gains a bit. Descending numeric order visits the new state before its predecessor, preventing same-pass reuse. Future choices are independent of how the same mask was reached. Appending the same later names preserves cardinality and equal-length lexical order.
+4. Every useful step gains a bit, so the tuple has at most b entries with b target rows. Compare the best full-mask tuple across **all** source rows. A length-one solution is final for its row only. Replay the final request against both original catalogs and return every origin and each destination's full set of missing names.
+
+For one source with m names, b nonempty or empty targets, and longest target length q, constructing masks uses O(m b log(q+2)) bounded string comparisons. At most d = min(m, 2^b − 1) different nonzero masks survive. The table uses O(b 2^b) live entries including stored names and up to O(d b 2^b) work including copies and tie breaks, plus scans to test coverage and replay the answer. This is exponential in the number of target rows. Adding a row limit is part of the contract.
+
+### A counterexample to greedy selection
+
+For five targets let the missing-row sets of e1, e2, e3, e4 and e5 be 124, 123, 45, 3 and 5. Choosing e1 on the first tie leaves both 3 and 5 to cover. The triple e1/e4/e5 is irreducible under deletion, yet e2/e3 suffice. See [the executable test](../difference_test.mbt).
