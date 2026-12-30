@@ -1,0 +1,53 @@
+// Generated file, DON'T EDIT IT
+package "Dreamt-Deer-Waking-Fish/batchwitness"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn catalog(String, Array[Row], Semantics) -> Result[Catalog, Problem]
+
+// Errors
+
+// Types and methods
+type Catalog
+pub fn Catalog::domain_id(Self) -> String
+pub fn Catalog::identifier_bytes(Self) -> Int32
+pub fn Catalog::matching(Self, Array[String]) -> Result[Array[String], RequestError]
+pub fn Catalog::snapshot(Self) -> Array[Row]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Problem {
+  UnsupportedSemantics
+  InvalidDomain
+  TooManyRows(Int32)
+  InvalidRowId(Int32)
+  DuplicateRowId(String)
+  TooManyItems(String)
+  InvalidItem(String, Int32)
+  SizeLimit
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RequestError {
+  EmptyRequest
+  RequestTooLarge(Int32)
+  InvalidRequestItem(Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Row {
+  id : String
+  items : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Semantics {
+  Independent
+  Constrained
+}
+
+// Type aliases
+
+// Traits
