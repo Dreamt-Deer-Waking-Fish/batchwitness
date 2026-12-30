@@ -27,3 +27,7 @@ Linux 清单列出了 GCC，macOS 清单列出了 Clang。单独查询各有一�
 见[完整输入和校验规则](docs/manifest.md)。将文件内容交给 `parse_manifest` 后比较 `manifest.before` 和 `manifest.after`，再用 `manifest.encode()` 导出有序、去重的清单。
 
 [重现两种压力样例](docs/measure.md) · [用另一种算法核验答案](docs/algorithm.md#rechecking-an-untrusted-claim)
+
+## 计算最少补项
+
+`restore(before, after)` 计算在现有目标行上最少加多少个条目，才能接住**全部旧请求**。共用一个缺口时只补一次。若无目标行且仍有请求，返回 `NoDestination`。计算不含安装和容量限制。按规范化清单重放前先查 `plan.fits_limits()`。并列时先减少超宽行，再减少新增字节。若仍超限，花费更多的方案可能可用。[最优性、并列和限制](docs/repair.md) · [直接枚举与回放](repair_test.mbt)

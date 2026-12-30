@@ -39,3 +39,7 @@ A domain mismatch takes precedence over size. `PAIR_BUDGET` is an operation limi
 See [the complete manifest and validation rules](docs/manifest.md). Pass the file contents to `parse_manifest`, compare `manifest.before` with `manifest.after`, and call `manifest.encode()` for a stable normalized representation.
 
 [Run the sparse and dense stress cases](docs/measure.md) · [Check the answer with a second algorithm](docs/algorithm.md#rechecking-an-untrusted-claim)
+
+## Plan a repair
+
+`restore(before, after)` gives the fewest added target cells that preserve **all** old requests. One cell may repair several requests. With no destinations a nonempty demand returns `NoDestination`. The optimum ignores operational capacity. Check `plan.fits_limits()` before applying it to a normalized catalog. [Proof, ties and limitations](docs/repair.md) · [Direct replay tests](repair_test.mbt)

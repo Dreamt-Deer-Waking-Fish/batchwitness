@@ -48,4 +48,36 @@ fn main {
     "rounds=\{rounds} lengths=8,1 checksum=\{count} solve_ms=\{solve} verify_ms=\{verify_time}",
   )
   measure_dense()
+  measure_restoration()
+}
+
+///|
+fn measure_restoration() -> Unit {
+  let make_rows = (changed : Bool) => {
+    Array::makei(8, i => {
+      let xs = Array::makei(4096, j => (100000 + i * 4096 + j).to_string())
+      if changed {
+        xs[0] = "new-\{i}"
+      }
+      @batchwitness.Row::{ id: i.to_string(), items: xs, }
+    })
+  }
+  let a = dense_catalog(make_rows(false))
+  let b = dense_catalog(make_rows(true))
+  let us = []
+  for i in 0..<29 {
+    let start = @bench.monotonic_clock_start()
+    guard @batchwitness.restore(a, b) is Ok(Minimum(plan)) else { panic() }
+    let elapsed = @bench.monotonic_clock_end(start)
+    guard plan.additions == 8 && !plan.fits_rows() && plan.fits_bytes() else {
+      panic()
+    }
+    if i >= 4 {
+      us.push(elapsed)
+    }
+  }
+  us.sort()
+  println(
+    "restore distinct=32768 warmup=4 n=25 median_us=\{us[12]} p95_us=\{us[23]}",
+  )
 }

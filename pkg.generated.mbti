@@ -20,6 +20,8 @@ pub fn manifest(Catalog, Catalog) -> Result[Manifest, CompareError]
 
 pub fn parse_manifest(String) -> Result[Manifest, InputError]
 
+pub fn restore(Catalog, Catalog) -> Result[Restoration, CompareError]
+
 pub fn verify(Catalog, Catalog, Witness?) -> Result[Unit, VerificationError]
 
 // Errors
@@ -74,6 +76,24 @@ pub struct Manifest {
 pub fn Manifest::encode(Self) -> String
 
 #derive(Eq, @debug.Debug)
+pub struct Placement {
+  target : String
+  assigned : ReadOnlyArray[String]
+  add : ReadOnlyArray[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Plan {
+  additions : Int32
+  placements : ReadOnlyArray[Placement]
+  max_items : Int32
+  normalized_bytes : Int32
+}
+pub fn Plan::fits_bytes(Self) -> Bool
+pub fn Plan::fits_limits(Self) -> Bool
+pub fn Plan::fits_rows(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Problem {
   UnsupportedSemantics
   InvalidDomain
@@ -104,6 +124,12 @@ pub(all) enum RequestError {
   EmptyRequest
   RequestTooLarge(Int32)
   InvalidRequestItem(Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Restoration {
+  NoDestination
+  Minimum(Plan)
 }
 
 #derive(Eq, @debug.Debug)
