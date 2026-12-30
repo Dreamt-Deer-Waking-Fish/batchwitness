@@ -5,6 +5,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import hashlib
+import re
+import sys
+from report_checks import read_report, same_report
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,7 +39,20 @@ def samples():
     yield "depth", "[" * 100, 2
 
 
-def check():
+def check_consumer(work, app):
+    doc = (ROOT / "docs/consumer.md").read_text(encoding="utf8")
+    blocks = dict(re.findall(r"^### `([^`]+)`\n\n```\w+\n(.*?)^```", doc, re.M | re.S))
+    for name in ["moon.work", "consumer/moon.mod", "consumer/moon.pkg", "consumer/main.mbt"]:
+        (work / name).write_text(blocks[name], encoding="ascii")
+    for backend in ("wasm-gc", "js"):
+        p = subprocess.run(["moon", "run", ".", "--target", backend, "--release"], cwd=app,
+                           check=True, stdout=subprocess.PIPE, timeout=180)
+        if p.stdout.splitlines() != [b"true", b"true"]:
+            raise RuntimeError((backend, "documented consumer did not match", p.stdout[:150]))
+        print(f"PASS consumer example from docs/consumer.md ({backend})")
+
+
+def check(include_demo=False):
     cases = list(samples())
     (ROOT / "_build").mkdir(exist_ok=True)
     subprocess.run(["moon", "build", "--target", "js", "--release"], cwd=ROOT, check=True, timeout=240)
@@ -56,36 +72,52 @@ def check():
               *ROOT.glob("*.mbt")]:
         if not p.name.endswith(("_test.mbt", "_wbtest.mbt")):
             shutil.copyfile(p, lib / p.name)
-    (work / "moon.work").write_text('members = ["library", "consumer"]\n', encoding="ascii")
-    (app / "moon.mod").write_text(
-        'name = "example/consumer"\nversion = "0.1.0"\n'
-        'import { "Dreamt-Deer-Waking-Fish/batchwitness@0.1.0" }\n', encoding="ascii")
-    (app / "moon.pkg").write_text(
-        'import { "Dreamt-Deer-Waking-Fish/batchwitness" }\npkgtype(kind: "executable")\n',
-        encoding="ascii")
+    check_consumer(work, app)
+    from_page = {}
+    if include_demo:
+        subprocess.run(["node", "tools/build_demo.mjs"], cwd=ROOT, check=True, timeout=60)
+        rows = subprocess.check_output(["node", "tools/test_demo.mjs", "--cases"],
+                                       cwd=ROOT, timeout=210).splitlines()
+        if len(rows) != 47:
+            raise RuntimeError(("wrong number of inline comparisons", len(rows)))
+        for i, line in enumerate(rows):
+            item = read_report(line)
+            raw = json.dumps(item["input"], separators=(",", ":"))
+            label = f"page-{i}"
+            cases.append((label, raw, 0))
+            from_page[label] = item["report"]
+    wire = {raw for _, raw, _ in cases}
+    canonical = {json.dumps(read_report(raw), sort_keys=True, separators=(",", ":"))
+                 for _, raw, status in cases if status == 0}
+    print(f"PASS input inventory: {len(cases)} runs, {len(wire)} distinct byte strings, "
+          f"{len(canonical)} distinct valid JSON values after sorting object keys")
     code = ["fn main {"]
     expected = []
     for label, raw, status in cases:
         # Use quoted ASCII chunks, including literal backslashes. Never interpret input as code.
         chunks = [json.dumps(raw[i:i + 1024]) for i in range(0, len(raw), 1024)]
         code.append('  println(@batchwitness.audit_json([' + ",\n    ".join(chunks) + '].join("")))')
+        if label in from_page:
+            # The inline harness already compared this exact view against the CLI.
+            expected.append(from_page[label])
+            continue
         p = subprocess.run(["node", "tools/batchwitness.mjs", "-"], cwd=ROOT,
                            input=raw.encode("ascii"), capture_output=True, timeout=60)
         if p.returncode != status or p.stderr:
             raise RuntimeError((label, p.returncode, p.stderr[:500], p.stdout[:180]))
-        expected.append(json.loads(p.stdout))
+        expected.append(read_report(p.stdout))
     (app / "main.mbt").write_text("\n".join(code) + "\n}\n", encoding="ascii")
     for backend in ("wasm-gc", "js"):
         result = subprocess.run(["moon", "run", ".", "--release", "--target", backend],
                                 cwd=app, check=True, stdout=subprocess.PIPE, timeout=240)
-        reports = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+        reports = [read_report(line) for line in result.stdout.splitlines() if line.strip()]
         if len(reports) != len(expected):
             raise RuntimeError((backend, "wrong number of reports", len(reports)))
         for (label, _, _), want, got in zip(cases, expected, reports, strict=True):
-            if want != got:
+            if not same_report(want, got):
                 raise RuntimeError((backend, label, "report differs from CLI"))
         print(f"Downstream {backend}: {len(reports)} complete reports match the CLI")
 
 
 if __name__ == "__main__":
-    check()
+    check(include_demo="--with-demo" in sys.argv)

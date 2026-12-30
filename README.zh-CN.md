@@ -1,41 +1,61 @@
 # BatchWitness
 
-Linux 清单列出了 GCC，macOS 清单列出了 Clang。单独查询各有一台，若要求在同一台同时提供两项，结果为空。打开[可执行测试](catalog_test.mbt)查看完整输入与预期值。
+[English](README.md) · [本地接入](docs/consumer.md) · [八个示例与来源](examples/README.md) · [公开接口](pkg.generated.mbti) · [MIT](LICENSE)
 
-这里处理同一有限域内可自由组合的非空请求。标识区分大小写，使用 1 到 128 个非空格可见 ASCII 字符，行名在一份清单内唯一。限制为每侧 8 行，每行和每个请求最多 4,096 项，单份清单的全部标识合计不超过 1 MiB。重复项在校验时计入成本，查询时去重等价。版本推断、互斥、容量与安装结果均不在模型内。
+**构建任务同时需要三件工具。** 换掉旧镜像后，每一件工具仍在，任意一对也有共同去处。下表里却没有一行能满足三项。检查所有工具的并集，甚至逐对检查，都会漏掉这次变化。
 
-安装 MoonBit 和 Node.js 后，在仓库根目录依次运行 `moon test --target wasm-gc` 和 `moon test --target js`。无需第三方运行包。
+|候选环境|cmake|g++|gradle|
+|---|:---:|:---:|:---:|
+|旧版 · old|✓|✓|✓|
+|新版 · x|✓|—|✓|
+|新版 · y|✓|✓|—|
+|新版 · z|—|✓|✓|
 
-[English](README.md) · [MIT](LICENSE)
+这个合成例子只比较清单。BatchWitness 在两个方向各找一个条目数最少的差异，列出全部可接受的来源行及每个目标的缺项，再求出保留全部原有请求需要增补的最少格数。它不推断软件能否安装。并列时只返回一个确定的代表解。
 
-校验按原始输入顺序报告首个错误。查询结果按 ASCII 行名排序，合法但未知的能力匹配零行。`snapshot()` 导出的是去重后的行，重新构造时按这次实际输入计费。原始字节数并非集合自身的属性。
+## 三步复现
 
-## 查看迁移
+安装 [MoonBit](https://www.moonbitlang.com/download/) 和 Node.js 20 或更高版本。实测编译器为 `1.0.0-rc3+59b6157b9`。核心只用 MoonBit 标准库，无需 npm 安装、密钥或在线服务。在仓库根目录运行。
 
-调用 `@batchwitness.coverage(before, after)`。正向逐行列出能完整接住旧行的所有新行，反向交换两侧。Vacant 表示没有非空请求，Stranded 表示整行失去去处。将 GCC 与 Clang 所在的一行拆成两个互不相交的行会缩小范围，合并会扩大，同时替换能力则可能有得有失。
+```sh
+moon build --target js --release
+node tools/batchwitness.mjs examples/first.json
+node tools/build_demo.mjs
+```
 
-两侧须声明相同的域。两份原始标识合计不超过 1 MiB，两个域名分别计数。这里不评价金钱成本、安装可行性和版本高低。
+第二条命令应给出 `relation = reduced`、`lost.request = ["cmake","g++","gradle"]`、`gained = null`、`restoration.additions = 1`。给 x、y、z 任一行补上各自的缺项都只需一格，且均不超宽。g++ 只占 3 字节，比 cmake 和 gradle 都短，所以选在 x 上补 g++。
 
-先校验域，再计算字节。`PAIR_BUDGET` 限制的是一次双输入操作。一份超过 512 KiB 的合法清单与自身比较也会返回标明合计字节数的错误。Equivalent 只代表两侧能接收的非空请求族相等，空行和被覆盖的冗余行可能不同。
+第三条命令生成 `_build/batchwitness.html`。请打开这份单页，源码里的 `demo/index.html` 只是模板。浏览器限制本地脚本时，可在仓库根目录运行 `python -m http.server 8080 --bind 127.0.0.1 --directory _build`，访问 `http://127.0.0.1:8080/batchwitness.html`，用完按 Ctrl+C 关闭。页面内嵌 MoonBit JS 后端和八个示例，可切换中英文。
 
-## 找出最短变化
+1. 首屏取消 g++，目标 x 能满足余下两项。重新选择 g++，三个目标都缺一项。
+2. 点“在副本上补齐并复查”。x 现在满足三项。交换方向保留模拟副本，复原会清除补项并回到初始方向。
+3. 展开底部面板查看原始清单、当前输入、报告和导出预览。可以粘贴自己的清单。导出包含原始输入、修改和选择，涉及私人信息时请妥善保管。实验文件不能直接当清单导入。
 
-`differences(before, after)` 分别报告丢失和新增方向。每个反例列出条目数最少的请求、能接收它的全部源行和每一目标行缺少的全部条件。并列时按排序后元组的 ASCII 字典序决定。[算法与反例](docs/algorithm.md) · [测试](difference_test.mbt)
+## 在自己的 MoonBit 包中调用
 
-## 导入清单
+按[四个文件的本地例子](docs/consumer.md)在 `moon.work` 中列出本地库和调用程序，在调用方的 `moon.mod` 引入模块及版本，在 `moon.pkg` 导入包。无需先发布。脚本会用文档给出的四段原文实测。
 
-见[完整输入和校验规则](docs/manifest.md)。将文件内容交给 `parse_manifest` 后比较 `manifest.before` 和 `manifest.after`，再用 `manifest.encode()` 导出有序、去重的清单。
+例子中同一份清单有 Linux 和 macOS 两行。只有 Linux 有 gcc，只有 macOS 有 clang。要求在一行内同时提供这两件工具时命中为空。查看[可执行查询测试](catalog_test.mbt)。
 
-[重现两种压力样例](docs/measure.md) · [用另一种算法核验答案](docs/algorithm.md#rechecking-an-untrusted-claim)
+|调用|能回答的问题|
+|---|---|
+|`catalog`、`Catalog::matching`|指定的一组要求能落在哪些行？合法的未知名得到零行。|
+|`coverage`|哪些来源行能完整迁移？按两方向区分等价、缩小、扩大和有增有减。空来源行没有请求。|
+|`differences`、`verify`|哪些请求失效或新增？按项目数最少、排序后元组的 ASCII 字典序裁决。可用另一种算法核验。|
+|`restore`|只向已有目标行增加条目，保住全部旧请求最少加几格？多行共用的缺口只计一次。|
+|`parse_manifest`、`Manifest::encode`、`audit_json`|如何从 JSON 校验、规范化和生成可读报告？|
 
-## 计算最少补项
+可运行 `moon run cmd/demo --target wasm-gc --release` 查看原生 MoonBit 示例。若只想让流水线在出现失效时停止，可运行 `node tools/batchwitness.mjs --fail-on-loss examples/first.json`，应得到相同的报告和退出码 1。正常比较为 0，非法参数或输入为 2，构建或内部错误为 3。[报告协议](docs/report.md)
 
-`restore(before, after)` 计算在现有目标行上最少加多少个条目，才能接住**全部旧请求**。共用一个缺口时只补一次。若无目标行且仍有请求，返回 `NoDestination`。计算不含安装和容量限制。按规范化清单重放前先查 `plan.fits_limits()`。并列时先减少超宽行，再减少新增字节。若仍超限，花费更多的方案可能可用。[最优性、并列和限制](docs/repair.md) · [直接枚举与回放](repair_test.mbt)
+## 数据约定
 
-## 从文件审计一次变更
+- 同一有限域内的任意非空子集均可作为请求，必须由一行同时满足。互斥、容量、跨行调度、版本推断、安装和实际费用不在模型内。选定某一台机器时，直接查询该行往往就够了。
+- 每侧最多 8 行，每行和每个请求最多 4,096 个原始条目。标识区分大小写，长度为 1–128 个非空格可见 ASCII 字符。同一份清单内行名唯一。手动勾选最多 8 项，全表计算使用所有条目。
+- 单表标识总计最多 1 MiB，含域名和行名。双表操作先检查域是否相同，再检查两侧合计不超过 1 MiB，两次域名都要计入。重复项计入输入预算，集合语义忽略重复。校验单表时按输入顺序报告首错。`Catalog::snapshot()` 给出规范化行。回读按新的实际字节计量。[清单格式](docs/manifest.md)
+- 等价只指非空请求族相同。若仍有旧请求且目标无行，返回 `NoDestination`。并列最少格数时先减少超宽行，再减少新增标识字节。用 `plan.fits_limits()` 检查规范化副本能否重放。若超限，花费更多的方案仍可能可行。补项也可能引入新组合。[补项算法](docs/repair.md)
 
-安装 MoonBit 和 Node 20 以上版本，先运行 `moon build --target js --release`，再运行 `node tools/batchwitness.mjs examples/first.json`。新清单能分别满足任意两项，但没有一行同时列出全部三项。输出的 `relation` 为 `reduced`，`lost.request` 有三个名字，恢复旧请求集合只需补一格。文件名前加 `--fail-on-loss` 可让旧请求失效时返回退出码 1。库入口为 `audit_json`。[报告字段、补项验证与退出码](docs/report.md)
+## 验证和样例
 
-## 在不同输入上复算
+安装 Python 3.11 或更高版本。运行 `python -B tools/verify.py`，Windows 可用 `py -3.11 -B tools/verify.py`。也可单独运行 `moon test --target wasm-gc` 与 `moon test --target js`。构建 JS 后用 `python -B tools/check_examples.py` 或 `py -3.11 -B tools/check_examples.py` 双向复算八个例子。[复验方法](docs/verification.md)
 
-[八个示例及其原始来源](examples/README.md)涉及构建工具、两版锁文件的 wheel 文件名，以及假设的路径分组。依次试试 Ubuntu 三项投影、同一时点的更大提取范围和当天稍后的清单。最短失效请求分别为三项、两项、一项。前两次变的是提取范围，最后一次变的是时点。构建 JS 后运行 `python tools/check_examples.py` 即可在本地双向核对，另用独立搜索检查最少补项。
+先比较 Ubuntu 的三个工具，再扩大到同一时点的五类提取字段，最后保留字段规则改看当天稍后更新。最短失效请求分别含三项、两项、一项。Prefect 的三个视图检查两版锁内符合给定标签的文件名。路径分组用 Moby 的两个真实路径作假设实验。均不表示真实事故或项目方采用。[数据与提取过程](examples/README.md) · [算法与反例](docs/algorithm.md) · [压力测试](docs/measure.md)

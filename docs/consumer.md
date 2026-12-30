@@ -1,0 +1,63 @@
+# Use the local checkout as a library · 本地接入
+
+Start with a new parent folder containing the checkout as `library` and an empty sibling `consumer`. Name the folders exactly as shown, or change the entries in the workspace file. This uses local modules. No published registry dependency is required.
+
+在空目录下将本项目的源码文件夹命名为 `library`，旁边另建 `consumer`。在父目录和子目录按下列相对路径新建四个纯文本文件。模块名、版本与本仓库的 `moon.mod` 一致。它们在本地工作区内解析，不必先发布。下游测试直接使用下面的四段内容。
+
+### `moon.work`
+
+```text
+members = ["library", "consumer"]
+```
+
+### `consumer/moon.mod`
+
+```text
+name = "example/consumer"
+version = "0.1.0"
+import { "Dreamt-Deer-Waking-Fish/batchwitness@0.1.0" }
+```
+
+### `consumer/moon.pkg`
+
+```text
+import { "Dreamt-Deer-Waking-Fish/batchwitness" }
+pkgtype(kind: "executable")
+```
+
+### `consumer/main.mbt`
+
+```mbt
+fn main {
+  let hosts : Array[@batchwitness.Row] = [
+    { id: "linux", items: ["gcc"] },
+    { id: "mac", items: ["clang"] },
+  ]
+  guard @batchwitness.catalog("tools", hosts, Independent) is Ok(c) else {
+    abort("invalid inventory")
+  }
+  println(c.matching(["gcc"]) == Ok(["linux"]))
+  println(c.matching(["gcc", "clang"]) == Ok([]))
+}
+```
+
+From the parent folder, run the following commands. 从父目录开始执行。
+
+```sh
+cd consumer
+moon run . --target wasm-gc --release
+moon run . --target js --release
+```
+
+Each run prints two lines. 每次运行应输出两行。
+
+```text
+true
+true
+```
+
+Only the Linux row supplies gcc. Neither row supplies both tools. The second check asks whether the list of matches is empty, so its expected output is also true.
+
+第一项查询只有 Linux 行能满足。第二项要求在同一行找到两件工具，命中行应为空，所以第二个断言也为真。若要换成自己的清单，先核对 [输入约束](manifest.md) 与 [公开接口](../pkg.generated.mbti)。
+
+From the original project root, `python -B tools/cross_backend.py` recreates this consumer inside the ignored `_build` folder, checks these exact outputs on both backends, then compares complete reports. 它只在构建目录内写入测试用例，不修改上面的文档或你的消费端项目。

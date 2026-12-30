@@ -1,6 +1,6 @@
 # One report for the library, CLI and policy gate
 
-The root package exposes `audit_json(input : String) -> String`. The JS bridge exports `audit` and `wireBudget`. The CLI reads one file or standard input and writes one compact JSON document to standard output. The only text-only command is `--help`, used alone. From the repository root with Node 20+ and [MoonBit](https://www.moonbitlang.com/download/) installed, run the following.
+The root package exposes `audit_json(input : String) -> String`. The JS bridge exports `audit`, `wireBudget` and `probe`. The page uses `probe` for a conjunction of space-separated identifiers, returning two sorted arrays of matching row IDs or JSON `null` for an invalid request. The CLI reads one file or standard input and writes one compact JSON document to standard output. The only text-only command is `--help`, used alone. From the repository root with Node 20+ and [MoonBit](https://www.moonbitlang.com/download/) installed, run the following.
 
 ```sh
 moon build --target js --release
@@ -50,4 +50,4 @@ Errors contain only `format`, `status` and a bounded `code`. Identifiers and raw
 
 The CLI maps bytes one-to-one to code units before validation. For direct callers the length guard counts UTF-16 code units. Accepted ASCII strings have identical lengths either way. For invalid non-ASCII input the first diagnostic can differ.
 
-Run `node tools/test_cli.mjs` for file, stream, exit code, invalid input, replay and injected bridge failures. Run `python tools/cross_backend.py` with Python 3.11+ to compile a separate downstream module against a local copy of the root package via [moon.work](https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html). It compares complete Wasm-GC and JS reports against the Node command. It rebuilds the JS bridge and reuses a probe directory under the ignored `_build` tree when the library filenames are unchanged.
+Run `node tools/test_cli.mjs` for file, stream, exit code, invalid input, replay and injected bridge failures. Run `python -B tools/cross_backend.py` with Python 3.11+ to compile a separate downstream module against a local copy of the root package via [moon.work](https://docs.moonbitlang.com/en/latest/toolchain/moon/module.html). It compares complete Wasm-GC and JS reports against the Node command. It rebuilds the JS bridge and reuses a probe directory under the ignored `_build` tree when the library filenames are unchanged.

@@ -4,6 +4,8 @@ package "Dreamt-Deer-Waking-Fish/batchwitness/bridge"
 // Values
 pub fn audit(String) -> String
 
+pub fn probe(String, String) -> String
+
 pub fn wire_budget() -> Int32
 
 // Errors

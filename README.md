@@ -1,26 +1,45 @@
 # BatchWitness
 
-Can one environment handle the entire request? If a Linux image lists GCC and a macOS image lists Clang, asking for both currently returns no image.
+[简体中文](README.zh-CN.md) · [Examples](examples/README.md) · [Input](docs/manifest.md) · [Output](docs/report.md) · [Algorithm](docs/algorithm.md) · [MIT](LICENSE)
 
-```mbt
-let hosts : Array[@batchwitness.Row] = [
-  { id: "linux", items: ["gcc"] },
-  { id: "mac", items: ["clang"] },
-]
-guard @batchwitness.catalog("tools", hosts, Independent) is Ok(c) else {
-  fail("invalid inventory")
-}
-assert_true(c.matching(["gcc"]) == Ok(["linux"]))
-assert_true(c.matching(["gcc", "clang"]) == Ok([]))
+**One job needs all three tools.** A migration can keep every tool and every pair available while losing the last environment that supplies the whole set. BatchWitness returns one minimum-length example per changed direction, explains what each row is missing and computes the fewest cells to add to existing targets to preserve all old requests. Inputs describe inventories. They cannot establish that software can actually be installed.
+
+| Candidate | cmake | g++ | gradle |
+| --- | :---: | :---: | :---: |
+| Before · old | ✓ | ✓ | ✓ |
+| After · x | ✓ | — | ✓ |
+| After · y | ✓ | ✓ | — |
+| After · z | — | ✓ | ✓ |
+
+## Run it locally
+
+Install [MoonBit](https://www.moonbitlang.com/download/) and Node.js 20 or later. The tested compiler is `1.0.0-rc3+59b6157b9`. The core library uses only MoonBit's standard library. No npm install, keys or service account are needed. Commands run from the checkout root.
+
+```sh
+moon build --target js --release
+node tools/batchwitness.mjs examples/first.json
+node tools/build_demo.mjs
 ```
 
-The domain is finite. Every nonempty subset is allowed as a request. Repetitions carry no weight. No solver for versions, conflicts, resources or installation is implied. Supply case-sensitive printable ASCII identifiers of 1–128 bytes without spaces. IDs must be unique within a catalog. The limits are eight rows per side, 4,096 raw items per row or request, and 1 MiB of identifier bytes per catalog. Duplicates count toward the input budget.
+The command prints `relation = reduced`, `lost.request = ["cmake","g++","gradle"]`, `gained = null` and `restoration.additions = 1`. All three possible additions cost one cell and fit the limits. Adding g++ to x uses three bytes, fewer than either alternative.
 
-Run `moon test --target wasm-gc` and `moon test --target js` with the MoonBit toolchain and Node.js installed. See [the public tests](catalog_test.mbt). No external runtime packages are required.
+Open `_build/batchwitness.html` at its default three-tool example. `demo/index.html` is only a template. If local scripts are restricted, run `python -m http.server 8080 --bind 127.0.0.1 --directory _build` from the checkout and visit `http://127.0.0.1:8080/batchwitness.html`. Stop the local server with Ctrl+C.
 
-[中文](README.zh-CN.md) · [MIT](LICENSE)
+Deselect g++ to find x, reselect it to see the loss, then simulate one addition to x. The selected request works again. Reverse keeps the simulated copy. Reset restores the original input and direction. Only the manual picker is limited to eight names. The audit always uses the full inventories. The page embeds the compiled JS backend and all eight fixtures, supports English and Chinese, and can load a pasted manifest. Export includes both inventories, direction, simulated edits, report and selection. It can contain your data. Keep it local when appropriate. An experiment export is distinct from a manifest.
 
-Validation stops at the first error in caller order. Names in a valid result follow ASCII order. A valid but unknown name matches no row. `snapshot()` exports normalized rows, so rebuilding it counts the new input bytes. The budget describes each actual input, not an invariant of the set it denotes.
+For a pure MoonBit example run `moon run cmd/demo --target wasm-gc --release`. For all checks use `python -B tools/verify.py` with Python 3.11+ (on Windows, `py -3.11 -B tools/verify.py`). See [the verification guide](docs/verification.md) for the tested toolchain, comparison methods and regeneration options.
+
+## Use the library
+
+Follow the [four-file example](docs/consumer.md). It includes `moon.work`, `moon.mod`, `moon.pkg` and a complete program. No registry publication is needed. The [downstream test](tools/cross_backend.py) reads the documented blocks and checks the output on both backends. [Public interface](pkg.generated.mbti)
+
+One catalog has a Linux row with gcc and a macOS row with clang. The query for gcc matches Linux. The query for both names has no matches. [Executable query tests](catalog_test.mbt)
+
+## Input contract
+
+The domain is finite. Every nonempty subset is allowed as a request. Repetitions carry no weight. No solver for versions, conflicts, resources or installation is implied. Supply case-sensitive printable ASCII identifiers of 1–128 bytes without spaces. IDs must be unique within a catalog. The limits are eight rows per side, 4,096 raw items per row or request, and 1 MiB of identifier bytes per catalog including row IDs and the domain. Duplicates count toward the input budget.
+
+Validation stops at the first error in caller order. Names in a valid result follow ASCII order. A valid but unknown name matches no row. `Catalog::snapshot()` exports normalized rows, so rebuilding it counts the new input bytes. The budget describes each actual input, not an invariant of the set it denotes.
 
 ## Inspect a migration
 
@@ -46,8 +65,10 @@ See [the complete manifest and validation rules](docs/manifest.md). Pass the fil
 
 ## Audit a change in one command
 
-Build with `moon build --target js --release`, then run `node tools/batchwitness.mjs examples/first.json` (Node 20+). Each pair of tools still works on paper, but the three together no longer fit. Look for `reduced`, the three names in `lost.request` and one suggested addition. Add `--fail-on-loss` before the filename to turn a loss into exit 1. The library entry point is `audit_json`. [Report, replay and exit codes](docs/report.md)
+After the JS build, run `node tools/batchwitness.mjs --fail-on-loss examples/first.json`. The gate turns loss into exit 1. A valid comparison without the gate exits 0. Input failures exit 2 and build or internal failures exit 3. The library entry point is `audit_json`. [Report, replay and exit codes](docs/report.md)
 
 ## Compare real snapshots and hypothetical policies
 
-[Eight fixtures with sources, expected outputs and caveats](examples/README.md) exercise three decisions. Check one environment for an entire tool request, compare wheel filenames across two locks, or decide whether one group should cover both changed paths. Try the projection, the larger extraction and the later Ubuntu snapshot in that order. The shortest loss has three, two and one members respectively. Only the input changed. Run `python tools/check_examples.py` after the JS build for forward and reverse replay, including a separate minimum-insertion search. The checked-in inputs work offline.
+[Eight fixtures with sources, expected outputs and caveats](examples/README.md) exercise three decisions. Check one environment for an entire tool request, compare wheel filenames across two locks, or decide whether one group should cover both changed paths. Try the projection, the larger extraction and the later Ubuntu snapshot in that order. The shortest loss has three, two and one members respectively. The first comparison changes scope and the second changes time. The wheel examples inspect filename tags. The path split uses two literal public paths under a hypothetical policy. Run `python -B tools/check_examples.py` after the JS build for forward and reverse replay, including a separate minimum-insertion search. The checked-in inputs work offline.
+
+Run `moon test --target wasm-gc` and `moon test --target js` for individual backend checks. [Performance measurements](docs/measure.md) are optional.

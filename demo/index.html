@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>BatchWitness · 同行检查</title>
+<style>/* STYLES */</style>
+</head>
+<body>
+<header class="bar"><div class="wrap nav">
+  <div class="wordmark"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36">
+    <rect width="36" height="36" rx="9" fill="#153f35"/>
+    <path stroke="#d2f77e" stroke-width="4.5" d="M7 10h5m3 0h14M7 18h13m3 0h6M7 26h22"/>
+  </svg> BatchWitness</div>
+  <div class="local"><i></i><span id="offline"></span></div>
+  <div class="actions"><button id="language">English</button><button id="open"></button><button id="export" class="dark"></button></div>
+</div></header>
+<main class="wrap">
+  <section class="intro">
+    <div><span class="eyebrow" id="kicker"></span><h1 id="title">BatchWitness</h1><p id="summary">Build the JS release, run node tools/build_demo.mjs and open _build/batchwitness.html with JavaScript enabled.</p></div>
+    <div class="choice"><label for="case" id="caseLabel"></label><select id="case"></select></div>
+  </section>
+  <section class="scope">
+    <div><strong id="scopeTitle"></strong><span id="scopeBody"></span></div>
+    <div class="row"><button id="flip"></button><button id="reset"></button></div>
+  </section>
+  <div id="notice" role="status" hidden></div>
+  <section class="workspace">
+    <div class="panel interactive">
+      <div class="head"><h2 id="question"></h2><button class="quiet" id="clear"></button></div>
+      <div id="selected" class="chips"></div>
+      <div id="chooser">
+        <label for="find" id="findLabel"></label>
+        <input id="find" type="search" autocomplete="off" spellcheck="false">
+        <span class="muted" id="count"></span>
+        <div id="available" class="chips"></div>
+        <button id="more" class="quiet"></button>
+      </div>
+      <p id="hint" class="muted"></p>
+      <div id="answer" role="status" aria-live="polite"></div>
+      <div class="matrix" id="matrix"></div>
+    </div>
+    <aside class="side">
+      <section class="panel audit">
+        <div class="head"><h2 id="change"></h2><span id="relation"></span></div>
+        <div id="witness"></div>
+      </section>
+      <section class="panel repair">
+        <div class="head"><h2 id="plan"></h2><span id="edits"></span></div>
+        <div id="cost"></div>
+        <div id="patch"></div>
+        <button id="apply" class="full"></button>
+        <p id="warning"></p>
+      </section>
+    </aside>
+  </section>
+  <section class="panel details"><details id="details">
+    <summary id="rawTitle"></summary><div class="row" id="rawNav"></div>
+    <pre id="raw" tabindex="0"></pre>
+  </details></section>
+  <footer><span id="foot"></span><span id="hash"></span></footer>
+</main>
+<dialog id="editor">
+  <div class="head"><h2 id="editTitle"></h2><button id="close"></button></div>
+  <p id="editHelp"></p>
+  <textarea id="manifest" aria-labelledby="editTitle" rows="14" spellcheck="false"></textarea>
+  <p id="invalid" role="alert"></p>
+  <button id="review" class="full dark"></button>
+</dialog>
+<noscript>This offline page requires JavaScript.</noscript>
+<script>/* ENGINE */</script>
+<script>/* MODEL */</script>
+<script>/* APPLICATION */</script>
+</body>
+</html>

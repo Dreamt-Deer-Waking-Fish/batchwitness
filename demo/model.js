@@ -1,0 +1,107 @@
+// All judgments and query matches come from the compiled MoonBit library.
+// The view manages only immutable copies, experiment context and labels.
+function makeSession(engine, samples, digest) {
+  const labels = {
+    first: ['入门 · 三件工具', 'Start · Three tools',
+      '合成示例。每对工具都能找到一行，三件放在一起就不同了。',
+      'Synthetic example. Each pair fits somewhere. Try all three together.'],
+    'runner-focus': ['Ubuntu · 只看三个版本', 'Ubuntu · Three requirements',
+      '2026-11-27 12:33 UTC。只选三个条件，GNU C++ 按主版本分组。其他工具未参与。',
+      '27 Nov 2026, 12:33 UTC. Three chosen predicates, GNU C++ grouped by major version.'],
+    'runner-full': ['Ubuntu · 同时点的完整提取', 'Ubuntu · All extracted names',
+      '与三项投影是同一对清单。按五个栏目提取，旧 158 种、新 173 种标识。未覆盖整个镜像。',
+      'Same snapshots, five selected sections. 158 old and 173 new identifiers. This is a partial inventory.'],
+    'runner-day': ['Ubuntu · 同日稍后更新', 'Ubuntu · Later that day',
+      '沿用同一起点和提取规则，纳入当天 18:39 UTC 前后另外两份文件的更新。时间指文档提交。',
+      'Same starting point and extraction. Includes two further edits around 18:39 UTC. These are document times.'],
+    'wheel-focus': ['Prefect · 三个包名', 'Prefect · Three packages',
+      '窄标签下只看三个包。各侧按自己的锁定版本检查 wheel 文件名。W13 是 Windows x64 上的 CPython 3.13。',
+      'Narrow tags and three package names at each lock’s own versions. W13 means CPython 3.13 on Windows x64.'],
+    'wheel-exact': ['Prefect · 窄标签', 'Prefect · Narrow tags',
+      '346 个共同名称里，两侧各 37 个有符合窄标签的文件。平台允许选择，仅检查文件名。',
+      'Of 346 shared names, 37 have a named file per side under narrow tags. Free platform choice. Filenames only.'],
+    'wheel-broad': ['Prefect · 放宽标签', 'Prefect · Broader tags',
+      '同一对锁文件，放宽标签后两侧各覆盖 343 个名称。排除新增、消失或多版本分叉的包名。',
+      'Same locks, broader tags. 343 names per side. Excludes added, removed and multiply defined packages.'],
+    paths: ['Moby · 假设分组', 'Moby · Hypothetical split',
+      '两个实际文件名，分组是假设。只看完整路径，不执行通配符或仓库标签规则。',
+      'Two actual filenames with a hypothetical grouping. Literal paths only. No glob or label evaluation.'],
+    custom: ['本地输入', 'Your input',
+      '自行提供的清单。标识符按原样比较。切换示例将丢弃这份临时输入。',
+      'Local manifest. All tokens are literal. Switching to a fixture discards this temporary input.']
+  }
+  const keys = Object.keys(samples)
+  if (!labels.custom || keys.length !== 8 ||
+      Object.keys(labels).some(k => k !== 'custom' && !keys.includes(k))) throw Error('fixture set')
+  const unpack = raw => {
+    const report = JSON.parse(engine.audit(raw))
+    if (report.status !== 'ok') throw Error(report.code || 'engine_error')
+    return { input: JSON.parse(raw), report }
+  }
+  let state
+  const view = (key, original, reversed, input, patches) => {
+    const raw = JSON.stringify(input)
+    const {report} = unpack(raw)
+    const names = [...new Set([...input.before, ...input.after].flatMap(r => r.items))].sort()
+    return { key, original, reversed, input, patches, raw, report, names }
+  }
+  function choose(key, draft) {
+    if (key !== 'custom' && !keys.includes(key)) throw Error('fixture')
+    const original = key === 'custom' ? unpack(draft).input : samples[key]
+    state = view(key, original, false, original, null)
+  }
+  function reverse() {
+    const {input, key, reversed, original, patches} = state
+    const flipped = { ...input, before: input.after, after: input.before }
+    state = view(key, original, !reversed, flipped, patches)
+  }
+  function apply() {
+    const { key, reversed, original, input, report } = state
+    const p = report.restoration
+    if (state.patches || !report.lost || !p.fitsLimits) throw Error('invalid_patch')
+    const normalized = rows => rows.map(r => ({ id:r.id, items:[...new Set(r.items)].sort() }))
+    const before = normalized(input.before)
+    const after = normalized(input.after)
+    const edits = []
+    for (const item of p.placements) {
+      if (!item.add.length) continue
+      const dest = after.find(r => r.id === item.target)
+      if (!dest || new Set([...dest.items, ...item.add]).size !== dest.items.length + item.add.length) {
+        throw Error('invalid_placement')
+      }
+      dest.items = [...dest.items, ...item.add].sort()
+      edits.push({target: item.target, add: [...item.add]})
+    }
+    const patches = { side: reversed ? 'original_before' : 'original_after',
+      normalization:'unique_sorted_items_both_sides', edits }
+    const next = view(key, original, reversed, {...input,before,after}, patches)
+    if (next.report.lost || next.report.restoration.additions !== 0) throw Error('replay_failed')
+    state = next
+  }
+  function match(names) {
+    if (!names.length) return null
+    const hit = JSON.parse(engine.probe(state.raw, names.join(' ')))
+    if (hit === null) throw Error('invalid_query')
+    return hit
+  }
+  function snapshot(request) {
+    const { key, reversed, original, input, report, patches } = state
+    const sourceIsOld = !reversed
+    const simulatedRole = !patches ? null :
+      ((patches.side === 'original_before') === sourceIsOld ? 'source' : 'target')
+    // A caller may keep and edit the exported object. Detach every nested value.
+    return JSON.parse(JSON.stringify({
+      format:'batchwitness/experiment/1', fixture:key, engineSha256:digest,
+      simulatedRole,
+      mode: patches ? 'simulation' : key === 'custom' ? 'local' : 'fixture',
+      orientation: reversed ? 'after_to_before' : 'before_to_after',
+      scope: labels[key][3], constraint:'One whole row, independent names. No installation claim.',
+      original, patches, input, report, selection:{ request:[...request], matches:match(request) }
+    }))
+  }
+  function reset() {
+    state = view(state.key, state.original, false, state.original, null)
+  }
+  choose('first')
+  return { keys, labels, get state() { return state }, choose, reverse, apply, match, snapshot, reset }
+}

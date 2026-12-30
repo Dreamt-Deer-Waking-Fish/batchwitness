@@ -1,0 +1,53 @@
+name: Verify BatchWitness
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20.0.0', '24.15.0']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Install the pinned MoonBit toolchain and core
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MOON_HOME="$RUNNER_TEMP/batchwitness-sdk"
+          mkdir -p "$MOON_HOME/lib"
+          cd "$RUNNER_TEMP"
+          version='1.0.0-rc3%2B59b6157b9'
+          origin=https://cli.moonbitlang.com
+          curl -fsSL --retry 3 "$origin/binaries/$version/moonbit-linux-x86_64.tar.gz" -o moon.tar.gz
+          curl -fsSL --retry 3 "$origin/cores/core-$version.tar.gz" -o core.tar.gz
+          echo '578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74  moon.tar.gz' | sha256sum -c -
+          echo '29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8  core.tar.gz' | sha256sum -c -
+          tar xf moon.tar.gz -C "$MOON_HOME"
+          tar xf core.tar.gz -C "$MOON_HOME/lib"
+          chmod +x "$MOON_HOME"/bin/* "$MOON_HOME"/bin/internal/tcc
+          export PATH="$MOON_HOME/bin:$PATH"
+          moon -C "$MOON_HOME/lib/core" bundle --warn-list -a --target wasm-gc
+          moon -C "$MOON_HOME/lib/core" bundle --warn-list -a --target js
+          echo "MOON_HOME=$MOON_HOME" >> "$GITHUB_ENV"
+          echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
+      - name: Check interfaces, both backends, command, fixtures and bundled reports
+        run: python -B tools/verify.py
+      - name: Require a clean checkout
+        run: test -z "$(git status --porcelain)"
