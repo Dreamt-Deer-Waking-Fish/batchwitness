@@ -114,6 +114,16 @@ assert.deepEqual(baseline.selection.matches, [['old'], ['y']])
 // Exercise the compiled JS ABI directly, including the difference between one
 // invalid element and two legal names. The textual probe remains compatible.
 const uiBridge = new vm.Script('engine').runInContext(context)
+const summary = JSON.parse(uiBridge.impact(lab.state.raw))
+assert.equal(summary.format, 'batchwitness/impact/1')
+assert.deepEqual(summary.full.lost, baseline.report.lost)
+assert.deepEqual(summary.full, summary.retained)
+assert.deepEqual(summary.full.totals, {kept:'6', lost:'1', gained:'0'})
+assert.equal(summary.full.bySize[2].lost, '1')
+assert.deepEqual(JSON.parse(uiBridge.impact('{')), {
+  format:'batchwitness/impact/1', status:'invalid', code:'invalid_json'
+})
+assert.deepEqual(JSON.parse(uiBridge.audit(lab.state.raw)), baseline.report)
 assert.deepEqual(JSON.parse(uiBridge.probeItems(lab.state.raw, pair)), baseline.selection.matches)
 assert.deepEqual(JSON.parse(uiBridge.probe(lab.state.raw, 'cmake g++')), baseline.selection.matches)
 for (const x of [['cmake g++'], [], Array(4097).fill('cmake'), ['a'.repeat(129)]]) {

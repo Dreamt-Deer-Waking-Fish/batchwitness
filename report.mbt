@@ -3,10 +3,10 @@
 const REPORT : String = "batchwitness/report/1"
 
 ///|
-fn failure(status : String, code : String) -> String {
+fn failure(status : String, code : String, format~ : String = REPORT) -> String {
   Json::object(
     Map([
-      ("format", Json::string(REPORT)),
+      ("format", Json::string(format)),
       ("status", Json::string(status)),
       ("code", Json::string(code)),
     ]),

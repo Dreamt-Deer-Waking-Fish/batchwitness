@@ -21,6 +21,8 @@ pub fn differences(Catalog, Catalog) -> Result[Changes, CompareError]
 
 pub fn impact(Catalog, Catalog) -> Result[Impact, ImpactError]
 
+pub fn impact_json(String) -> String
+
 pub fn manifest(Catalog, Catalog) -> Result[Manifest, CompareError]
 
 pub fn parse_manifest(String) -> Result[Manifest, InputError]

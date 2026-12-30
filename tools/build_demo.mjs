@@ -10,17 +10,18 @@ const footer = /\bexport\s*\{([^}]+)\}\s*;?\s*$/.exec(bridge)
 if (!footer || /^\s*(?:import|export)\b/m.test(bridge.slice(0,footer.index))) {
   throw Error('Expected a self-contained MoonBit JS library with one export list')
 }
+const expected = new Set(['audit', 'impact', 'probe', 'probeItems', 'wireBudget'])
 const links = new Map()
 for (const part of footer[1].split(',')) {
   if (!part.trim()) continue
   const match = /^([A-Za-z_$][\w$]*)(?:\s+as\s+(\w+))?$/.exec(part.trim())
   const alias = match && (match[2] || match[1])
-  if (!['audit','probe','probeItems','wireBudget'].includes(alias) || links.has(alias)) {
+  if (!expected.has(alias) || links.has(alias)) {
     throw Error('Unexpected bridge symbol')
   }
   links.set(alias, match[1])
 }
-if (links.size !== 4) throw Error('Incomplete release build')
+if (links.size !== expected.size) throw Error('Incomplete release build')
 const bindings = [...links].map(([alias, name]) => alias + ':' + name).join(',')
 const engine = 'const engine = (() => {\n"use strict";\n' + bridge.slice(0, footer.index) +
   '\nreturn Object.freeze({' + bindings + '});\n})();\nconst digest = "' + digest + '";'
