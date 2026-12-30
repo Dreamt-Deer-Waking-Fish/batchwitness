@@ -16,6 +16,14 @@ python -B tools/verify.py
 - [Generate a consumer](../tools/cross_backend.py) from [the documented files](consumer.md) and check its two output lines. Then require complete JSON agreement on 27 baseline inputs (including errors) and 47 page experiments per backend. Some experiments reuse an input in a different context. The comparator rejects duplicate keys and distinguishes JSON booleans from integers. A standalone reverse comparison is essential because each report offers a forward plan only.
 - Build a self-contained HTML file. [Test the scripts embedded in that file](../tools/test_demo.mjs), including all fixtures, forward and reverse simulation, reset, manual selection, duplicates, literal markup, errors and original data preservation. These checks run the view model and engine. They do not simulate browser layout. Reconstruct the current input from the original, edits and direction, and compare the selection with direct membership tests. Desktop and narrow layouts should also be inspected visually. Use `python -B tools/cross_backend.py --with-demo` to repeat this integration step alone.
 
+## Browser and deployment checks
+
+The Node 24 CI job copies the generated HTML into an empty directory as `index.html`. [The browser test](../tools/check_page.mjs) serves only that file on loopback. Chrome runs it at desktop and phone widths. The test checks the eight inputs, selection, simulation, reversal, export, reset, language switch and input validation. It rejects console errors, script failures and external requests. It checks behavior in Chromium. Other engines and visual quality still need separate inspection.
+
+To repeat this optional check on a machine with Chrome and Node 24, install `playwright-core@1.66.1` under a temporary prefix outside the checkout. After the normal verification command, run `node tools/check_page.mjs /path/to/prefix/node_modules/playwright-core _build/batchwitness.html`. The library and the offline demo have no Playwright dependency.
+
+Only a push to the original repository's main branch can upload the one-file site. Deployment waits for both Node jobs, checks the current main commit and uses the tested artifact without rebuilding it.
+
 ## Check the distribution archive
 
 The source snapshot and the distribution both support `python -B tools/verify.py`. This exercises the library and examples without reading Git metadata. The three repository files `.gitattributes`, `.gitignore` and `.github/workflows/ci.yml` stay outside the module archive.

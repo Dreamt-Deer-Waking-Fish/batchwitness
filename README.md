@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md) · [Examples](examples/README.md) · [Input](docs/manifest.md) · [Output](docs/report.md) · [Algorithm](docs/algorithm.md) · [MIT](LICENSE)
 
+[Try the interactive comparison](https://dreamt-deer-waking-fish.github.io/batchwitness/) · [Mooncakes](https://mooncakes.io/docs/Dreamt-Deer-Waking-Fish/batchwitness) · [Build and test runs](https://github.com/Dreamt-Deer-Waking-Fish/batchwitness/actions/workflows/ci.yml)
+
 **One job needs all three tools.** A migration can keep every tool and every pair available while losing the last environment that supplies the whole set. BatchWitness returns one minimum-length example per changed direction, explains what each row is missing and computes the fewest cells to add to existing targets to preserve all old requests. Inputs describe inventories. They cannot establish that software can actually be installed.
 
 | Candidate | cmake | g++ | gradle |
@@ -30,6 +32,8 @@ Deselect g++ to find x, reselect it to see the loss, then simulate one addition 
 For a pure MoonBit example run `moon run cmd/demo --target wasm-gc --release`. For the standard checks use `python -B tools/verify.py` with Python 3.11+ (on Windows, `py -3.11 -B tools/verify.py`). See [the verification guide](docs/verification.md) for the tested toolchain, comparison methods and regeneration options.
 
 ## Use the library
+
+In a new MoonBit module, run `moon add Dreamt-Deer-Waking-Fish/batchwitness@0.1.0`. Use the `moon.pkg` and `main.mbt` from the [consumer example](docs/consumer.md) and run `moon run . --target wasm-gc --release`. Both lines should read `true`. Skip the local workspace file for a registry install.
 
 Follow the [four-file example](docs/consumer.md). It includes `moon.work`, `moon.mod`, `moon.pkg` and a complete program. No registry publication is needed. The [downstream test](tools/cross_backend.py) reads the documented blocks and checks the output on both backends. [Public interface](pkg.generated.mbti)
 

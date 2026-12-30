@@ -14,7 +14,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['20.0.0', '24.15.0']
+        include:
+          - node: '20.0.0'
+            pages: false
+          - node: '24.15.0'
+            pages: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,3 +57,57 @@ jobs:
         run: python -B tools/check_package.py
       - name: Require a clean checkout
         run: test -z "$(git status --porcelain)"
+      - name: Check the staged site in Chrome
+        if: matrix.pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime="$RUNNER_TEMP/page-runtime"
+          site="$RUNNER_TEMP/pages"
+          mkdir "$runtime" "$site"
+          cp _build/batchwitness.html "$site/index.html"
+          curl -fsSL --retry 3 https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.1.tgz -o "$RUNNER_TEMP/browser.tgz"
+          test "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/browser.tgz" | base64 -w0)" = 'lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg=='
+          tar xzf "$RUNNER_TEMP/browser.tgz" --strip-components=1 -C "$runtime"
+          node tools/check_page.mjs "$runtime" "$site/index.html"
+          cmp _build/batchwitness.html "$site/index.html"
+          test "$(ls -A "$site")" = index.html
+          sha256sum "$site/index.html"
+      - name: Upload the verified single-file site
+        if: matrix.pages && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Dreamt-Deer-Waking-Fish/batchwitness'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/pages
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Dreamt-Deer-Waking-Fish/batchwitness'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Skip superseded commits
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$tip" == "$GITHUB_SHA" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Main now points to $tip. Skipping this deployment."
+          fi
+      - name: Deploy the tested artifact
+        id: deployment
+        if: steps.current.outputs.deploy == 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -2,6 +2,8 @@
 
 [English](README.md) · [本地接入](docs/consumer.md) · [八个示例与来源](examples/README.md) · [公开接口](pkg.generated.mbti) · [MIT](LICENSE)
 
+[打开交互演示](https://dreamt-deer-waking-fish.github.io/batchwitness/) · [Mooncakes 模块](https://mooncakes.io/docs/Dreamt-Deer-Waking-Fish/batchwitness) · [构建与测试记录](https://github.com/Dreamt-Deer-Waking-Fish/batchwitness/actions/workflows/ci.yml)
+
 **构建任务同时需要三件工具。** 换掉旧镜像后，每一件工具仍在，任意一对也有共同去处。下表里却没有一行能满足三项。检查所有工具的并集，甚至逐对检查，都会漏掉这次变化。
 
 |候选环境|cmake|g++|gradle|
@@ -32,6 +34,8 @@ node tools/build_demo.mjs
 3. 展开底部面板查看原始清单、当前输入、报告和导出预览。可以粘贴自己的清单。导出包含原始输入、修改和选择，涉及私人信息时请妥善保管。实验文件不能直接当清单导入。
 
 ## 在自己的 MoonBit 包中调用
+
+从 Mooncakes 安装时，在新模块中运行 `moon add Dreamt-Deer-Waking-Fish/batchwitness@0.1.0`。只取[调用示例](docs/consumer.md)里的 `moon.pkg` 和 `main.mbt`，执行 `moon run . --target wasm-gc --release`，应连续输出两行 `true`。此时无需创建本地工作区。
 
 按[四个文件的本地例子](docs/consumer.md)在 `moon.work` 中列出本地库和调用程序，在调用方的 `moon.mod` 引入模块及版本，在 `moon.pkg` 导入包。无需先发布。脚本会用文档给出的四段原文实测。
 
