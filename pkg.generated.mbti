@@ -6,7 +6,11 @@ import {
 }
 
 // Values
+pub const PAIR_BUDGET : Int32 = 1048576
+
 pub fn catalog(String, Array[Row], Semantics) -> Result[Catalog, Problem]
+
+pub fn coverage(Catalog, Catalog) -> Result[Coverage, CompareError]
 
 // Errors
 
@@ -16,6 +20,19 @@ pub fn Catalog::domain_id(Self) -> String
 pub fn Catalog::identifier_bytes(Self) -> Int32
 pub fn Catalog::matching(Self, Array[String]) -> Result[Array[String], RequestError]
 pub fn Catalog::snapshot(Self) -> Array[Row]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CompareError {
+  DifferentDomains(String, String)
+  PairTooLarge(Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Coverage {
+  relation : Relation
+  forward : ReadOnlyArray[Route]
+  backward : ReadOnlyArray[Route]
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Problem {
@@ -30,10 +47,25 @@ pub(all) enum Problem {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum Relation {
+  Equivalent
+  Expanded
+  Reduced
+  Incomparable
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum RequestError {
   EmptyRequest
   RequestTooLarge(Int32)
   InvalidRequestItem(Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Route {
+  Vacant(String)
+  Fits(String, ReadOnlyArray[String])
+  Stranded(String)
 }
 
 #derive(Eq, @debug.Debug)

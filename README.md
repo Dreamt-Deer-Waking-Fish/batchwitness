@@ -21,3 +21,11 @@ Run `moon test --target wasm-gc` and `moon test --target js` with the MoonBit to
 [中文](README.zh-CN.md) · [MIT](LICENSE)
 
 Validation stops at the first error in caller order. Names in a valid result follow ASCII order. A valid but unknown name matches no row. `snapshot()` exports normalized rows, so rebuilding it counts the new input bytes. The budget describes each actual input, not an invariant of the set it denotes.
+
+## Inspect a migration
+
+Call `@batchwitness.coverage(before, after)`. A forward route records every new row that covers an old one. A backward route checks the reverse. `Vacant` skips a source with no requests. `Stranded` identifies a row whose complete request has nowhere to go. For the request family, splitting one row [gcc, clang] into two separate rows is a reduction. Merging them expands the family. Replacing gcc with rustc can remove and add requests at once.
+
+Both inventories must use the same domain. The pair budget sums both raw identifier counts, including both domain strings, and is inclusive at 1 MiB. Monetary cost, package installation and version comparisons are outside this relation.
+
+A domain mismatch takes precedence over size. `PAIR_BUDGET` is an operation limit, so a catalog over 512 KiB cannot be compared even to itself. This returns an error with the measured pair size, never a semantic judgment. `Equivalent` means equal nonempty request families. Empty rows and redundant copies may differ.

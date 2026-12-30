@@ -115,10 +115,10 @@ pub fn catalog(
       unique[name] = true
     }
     let items = unique.keys().to_array()
-    items.sort()
+    items.sort_by(String::lexical_compare)
     snapshot.push({ id: row.id, items, })
   }
-  snapshot.sort_by_key(r => r.id)
+  snapshot.sort_by((a, b) => a.id.lexical_compare(b.id))
   Ok({ domain, rows: snapshot, bytes, })
 }
 
@@ -141,7 +141,7 @@ pub fn Catalog::identifier_bytes(self : Catalog) -> Int32 {
 
 ///|
 fn holds(row : Row, item : String) -> Bool {
-  row.items.binary_search(item) is Ok(_)
+  row.items.binary_search_by(value => value.lexical_compare(item)) is Ok(_)
 }
 
 ///|
