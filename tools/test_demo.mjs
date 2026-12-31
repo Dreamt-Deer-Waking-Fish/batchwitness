@@ -21,7 +21,12 @@ new vm.Script(scripts[2])
 const context = vm.createContext({})
 for (const program of scripts.slice(0,2)) new vm.Script(program).runInContext(context,{timeout:30000})
 const lab = new vm.Script('session').runInContext(context)
-const hash = createHash('sha256').update(read('_build/js/release/build/bridge/bridge.js')).digest('hex')
+const hash = createHash('sha256').update(
+  read('_build/js/release/build/bridge/bridge.js').replace(
+    /\b(\d+(?:\.\d+)?[eE][+-])0+(\d+)\b/g,
+    (_, prefix, exponent) => prefix + String(Number(exponent))
+  )
+).digest('hex')
 const normalized = x => JSON.parse(JSON.stringify(x))
 const opening = new vm.Script('openingStory').runInContext(context)
 for (const key of ['first', 'runner-day', 'wheel-broad']) {
@@ -32,7 +37,10 @@ for (const invalid of ['', '#', 'en/first', '#en/custom', '#zh/paths', '#en/runn
   '#EN/first', '#en/first/', '#en/first\n', '#zh//first', '#en/%66irst', '#en/first?key=1',
   '#en/__proto__', '#zh/constructor', '#en/'+ 'a'.repeat(100000)]) assert.equal(opening(invalid), null)
 const sendCases = process.argv[2] === '--cases'
-const bridge = read('_build/js/release/build/bridge/bridge.js')
+const bridge = read('_build/js/release/build/bridge/bridge.js').replace(
+  /\b(\d+(?:\.\d+)?[eE][+-])0+(\d+)\b/g,
+  (_, prefix, exponent) => prefix + String(Number(exponent))
+)
 const footer = /\bexport\s*\{[^}]+\}\s*;?\s*$/.exec(bridge)
 assert.ok(footer && footer.index > 0 && scripts[0].includes(bridge.slice(0,footer.index)))
 // Reconstruct the current input independently using only the public export.
