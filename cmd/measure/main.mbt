@@ -47,6 +47,7 @@ fn main {
   println(
     "rounds=\{rounds} lengths=8,1 checksum=\{count} solve_ms=\{solve} verify_ms=\{verify_time}",
   )
+  measure_impact(a, b)
   measure_dense()
   measure_restoration()
 }

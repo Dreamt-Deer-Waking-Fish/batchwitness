@@ -4,6 +4,8 @@ package "Dreamt-Deer-Waking-Fish/batchwitness/bridge"
 // Values
 pub fn audit(String) -> String
 
+pub fn impact(String) -> String
+
 pub fn probe(String, String) -> String
 
 pub fn probe_items(String, FixedArray[String]) -> String

@@ -149,6 +149,17 @@ fn difference(src : Catalog, dst : Catalog) -> Witness? {
     answer = Some(candidate)
   }
   guard answer is Some(request) else { return None }
+  Some(describe_request(src, dst, request))
+}
+
+///|
+/// Evidence always names every supporting source and every destination,
+/// even for a request found in a projection of the original catalogs.
+fn describe_request(
+  src : Catalog,
+  dst : Catalog,
+  request : Array[String],
+) -> Witness {
   let origins = ReadOnlyArray::from_iter(
     src.rows.iter().filter(r => accepts(r, request)).map(r => r.id),
   )
@@ -162,7 +173,7 @@ fn difference(src : Catalog, dst : Catalog) -> Witness? {
       { target: d.id, missing, }
     }),
   )
-  Some({ request: ReadOnlyArray::from_array(request), origins, rejected, })
+  { request: ReadOnlyArray::from_array(request), origins, rejected, }
 }
 
 ///|

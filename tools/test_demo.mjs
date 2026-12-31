@@ -13,12 +13,24 @@ const html = read('_build/batchwitness.html')
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1])
 assert.equal(scripts.length,3)
 assert.ok(html.includes("connect-src 'none'"))
+const credits = /<pre lang="en" tabindex="0">([^<]*)<\/pre>/.exec(html)[1]
+  .replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&')
+for (const path of ['LICENSE', 'third_party/moonbit-core/LICENSE', 'third_party/moonbit-core/NOTICE',
+  'third_party/runner-images/LICENSE', 'examples/sources.json']) assert.ok(credits.includes(read(path)),path)
 new vm.Script(scripts[2])
 const context = vm.createContext({})
 for (const program of scripts.slice(0,2)) new vm.Script(program).runInContext(context,{timeout:30000})
 const lab = new vm.Script('session').runInContext(context)
 const hash = createHash('sha256').update(read('_build/js/release/build/bridge/bridge.js')).digest('hex')
 const normalized = x => JSON.parse(JSON.stringify(x))
+const opening = new vm.Script('openingStory').runInContext(context)
+for (const key of ['first', 'runner-day', 'wheel-broad']) {
+  assert.deepEqual(normalized(opening('#en/'+key)), {key,english:true})
+  assert.deepEqual(normalized(opening('#zh/'+key)), {key,english:false})
+}
+for (const invalid of ['', '#', 'en/first', '#en/custom', '#zh/paths', '#en/runner-full',
+  '#EN/first', '#en/first/', '#en/first\n', '#zh//first', '#en/%66irst', '#en/first?key=1',
+  '#en/__proto__', '#zh/constructor', '#en/'+ 'a'.repeat(100000)]) assert.equal(opening(invalid), null)
 const sendCases = process.argv[2] === '--cases'
 const bridge = read('_build/js/release/build/bridge/bridge.js')
 const footer = /\bexport\s*\{[^}]+\}\s*;?\s*$/.exec(bridge)
@@ -53,16 +65,35 @@ function replay(s) {
   return m
 }
 let comparisons = 0
+const uiBridge = new vm.Script('engine').runInContext(context)
 function verify(snapshot) {
   const s = normalized(snapshot)
   assert.equal(s.engineSha256,hash)
   assert.deepEqual(s.input,replay(s))
+  const raw = lab.state.raw
+  assert.deepStrictEqual(JSON.parse(raw), s.input)
+  const auditText = uiBridge.audit(raw)
+  const impactText = uiBridge.impact(raw)
   const proc = spawnSync(process.execPath,['tools/batchwitness.mjs','-'],{
-    cwd,input:JSON.stringify(s.input),encoding:'utf8',timeout:30000,maxBuffer:10*1024*1024
+    cwd,input:raw,encoding:'utf8',timeout:30000,maxBuffer:10*1024*1024
   })
   assert.equal(proc.status,0)
-  assert.deepEqual(s.report,JSON.parse(proc.stdout))
-  if (sendCases) console.log(JSON.stringify({input:s.input,report:s.report}))
+  assert.equal(proc.stderr,'')
+  assert.deepStrictEqual(s.report,JSON.parse(auditText))
+  assert.deepStrictEqual(s.report,JSON.parse(proc.stdout))
+  const counts = spawnSync(process.execPath,['tools/batchwitness.mjs','--impact','-'],{
+    cwd,input:raw,encoding:'utf8',timeout:30000
+  })
+  assert.equal(counts.status,0)
+  assert.equal(counts.stderr,'')
+  assert.deepStrictEqual(JSON.parse(impactText),JSON.parse(counts.stdout))
+  const stored = lab.impactSnapshot()
+  assert.deepStrictEqual(normalized(stored),JSON.parse(impactText))
+  stored.retained.bySize.length = 0
+  assert.deepStrictEqual(normalized(lab.impactSnapshot()),JSON.parse(impactText))
+  assert.equal(Object.hasOwn(s,'impact'),false)
+  // Preserve raw texts for the duplicate-key-aware downstream comparator.
+  if (sendCases) console.log(JSON.stringify({raw,auditText,impactText,audit:proc.stdout,impact:counts.stdout}))
   const expected = [s.input.before,s.input.after].map(rows => rows
     .filter(r => s.selection.request.every(name => r.items.includes(name))).map(r=>r.id).sort())
   assert.deepEqual(s.selection.matches,s.selection.request.length ? expected : null)
@@ -113,7 +144,80 @@ const baseline = normalized(lab.snapshot(pair))
 assert.deepEqual(baseline.selection.matches, [['old'], ['y']])
 // Exercise the compiled JS ABI directly, including the difference between one
 // invalid element and two legal names. The textual probe remains compatible.
-const uiBridge = new vm.Script('engine').runInContext(context)
+const summary = JSON.parse(uiBridge.impact(lab.state.raw))
+assert.equal(summary.format, 'batchwitness/impact/1')
+assert.deepEqual(summary.full.lost, baseline.report.lost)
+assert.deepEqual(summary.full, summary.retained)
+assert.deepEqual(summary.full.totals, {kept:'6', lost:'1', gained:'0'})
+assert.equal(summary.full.bySize[2].lost, '1')
+assert.deepEqual(JSON.parse(uiBridge.impact('{')), {
+  format:'batchwitness/impact/1', status:'invalid', code:'invalid_json'
+})
+assert.deepEqual(JSON.parse(uiBridge.audit(lab.state.raw)), baseline.report)
+const [fraction, atSize, makeSession] = new vm.Script('[fraction, sizeSummary, makeSession]').runInContext(context)
+for (const [x,y,z] of [['0','0',null],['0','1','0%'],['1','1','100%'],['1','3','≈33.33%'],
+  ['1','8','12.5%'],['1','10000','0.01%'],['1','6666550','<0.01%'],
+  ['9999','10000','99.99%'], ['9999999999999999999999999999999999','10000000000000000000000000000000000','>99.99%']]) {
+  assert.equal(fraction(x,y),z)
+}
+for (const k of [0,9,NaN,true,1.5,'1']) assert.throws(()=>atSize(summary.full,k),/invalid_size/)
+for (const [n,d] of [[2,1],[-1,2],[0,-1],[1,0]]) assert.throws(()=>fraction(n,d),/invalid_fraction/)
+assert.equal(fraction(3,20000),'≈0.02%')
+const fixtures = Object.fromEntries(lab.keys.map(k => [k, JSON.parse(read('examples/'+k+'.json'))]))
+const calls = []
+let fault
+const checked = makeSession({...uiBridge,
+  audit(text) {
+    calls.push(['audit',text])
+    const r = JSON.parse(uiBridge.audit(text))
+    if (fault === 'witness') r.lost = null
+    if (fault === 'plan') r.restoration = null
+    if (fault === 'cost') r.restoration.additions = 7
+    return JSON.stringify(r)
+  },
+  impact(text) {
+    calls.push(['impact',text])
+    const r = JSON.parse(uiBridge.impact(text))
+    if (fault === 'type') r.full.totals.kept = Number(r.full.totals.kept)
+    return JSON.stringify(r)
+  }
+},fixtures,hash)
+const sameInput = '  ' + JSON.stringify(fixtures.first) + '\n'
+checked.choose('custom',sameInput)
+assert.deepEqual(calls.slice(-2),[['audit',sameInput],['impact',sameInput]])
+const unchanged = checked.state
+assert.throws(()=>{ checked.keys.push('other') })
+assert.throws(()=>{ checked.labels.first[0] = 'edited' })
+assert.throws(()=>{ checked.state.input.before[0].items.length = 0 })
+assert.throws(()=>{ checked.state.impact.full.totals.lost = '9' })
+assert.throws(()=>{ atSize(checked.state.impact.full,3).s.lost = '9' })
+assert.throws(()=>{ checked.state.report.restoration.additions = 0 })
+for (let k = 1; k <= 8; k++) atSize(checked.state.impact.full,k)
+checked.match(pair)
+checked.snapshot(pair)
+checked.impactSnapshot()
+assert.equal(calls.length,4)
+fault = 'type'
+assert.throws(()=>checked.apply(),/impact_contract/)
+assert.equal(checked.state,unchanged)
+fault = 'witness'
+assert.throws(()=>checked.choose('first'),/impact_disagreement/)
+assert.equal(checked.state,unchanged)
+for (fault of ['plan', 'cost']) {
+  assert.throws(()=>checked.choose('first'),/audit_contract/)
+  assert.equal(checked.state,unchanged)
+}
+fault = undefined
+checked.choose('runner-day')
+const retained = atSize(checked.state.impact.retained,2)
+assert.equal(retained.old,'6792')
+assert.equal(retained.s.lost,'29')
+assert.equal(retained.lostShare,'≈0.43%')
+checked.choose('wheel-broad')
+const rare = atSize(checked.state.impact.full,3)
+assert.equal(rare.s.possible,'6666891')
+assert.equal(rare.s.gained,'1')
+assert.equal(rare.gainedShare,'<0.01%')
 assert.deepEqual(JSON.parse(uiBridge.probeItems(lab.state.raw, pair)), baseline.selection.matches)
 assert.deepEqual(JSON.parse(uiBridge.probe(lab.state.raw, 'cmake g++')), baseline.selection.matches)
 for (const x of [['cmake g++'], [], Array(4097).fill('cmake'), ['a'.repeat(129)]]) {
@@ -230,4 +334,4 @@ assert.deepEqual(lab.state.reversed,false)
 assert.deepEqual(lab.state.patches,null)
 assert.equal(comparisons,47)
 const log = sendCases ? console.error : console.log
-log('Verified',comparisons,'inline reports against the CLI, 7 input subsets, resets and invalid inputs')
+log('Verified',comparisons,'inline audit + impact pairs against the CLI, 7 input subsets, resets and invalid inputs')

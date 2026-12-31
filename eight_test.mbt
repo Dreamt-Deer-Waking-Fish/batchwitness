@@ -90,9 +90,19 @@ test "unique maximum item count with exact pair size" {
     fail("wire")
   }
   check_loss(pair.before, pair.after, None)
+  let result = impact_result(pair.before, pair.after)
+  assert_eq(result.full, result.retained)
+  assert_eq(result.full.names, 4096)
+  assert_eq(result.full.totals.kept.to_string().length(), 1234)
+  assert_true(result.full.totals.lost.is_zero())
+  assert_true(result.full.totals.gained.is_zero())
   rows[0] = row("00", names)
   let b = inventory(rows, domain="bytes-v1")
   assert_true(@batchwitness.coverage(a, b) is Err(PairTooLarge(1048577)))
+  assert_eq(
+    @batchwitness.impact(a, b),
+    Err(ComparisonRejected(PairTooLarge(1048577))),
+  )
 }
 
 ///|

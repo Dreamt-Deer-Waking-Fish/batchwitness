@@ -2,6 +2,7 @@
 package "Dreamt-Deer-Waking-Fish/batchwitness"
 
 import {
+  "moonbitlang/core/bigint",
   "moonbitlang/core/debug",
 }
 
@@ -17,6 +18,10 @@ pub fn catalog(String, Array[Row], Semantics) -> Result[Catalog, Problem]
 pub fn coverage(Catalog, Catalog) -> Result[Coverage, CompareError]
 
 pub fn differences(Catalog, Catalog) -> Result[Changes, CompareError]
+
+pub fn impact(Catalog, Catalog) -> Result[Impact, ImpactError]
+
+pub fn impact_json(String) -> String
 
 pub fn manifest(Catalog, Catalog) -> Result[Manifest, CompareError]
 
@@ -53,6 +58,27 @@ pub struct Coverage {
   relation : Relation
   forward : ReadOnlyArray[Route]
   backward : ReadOnlyArray[Route]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Impact {
+  full : ImpactScope
+  retained : ImpactScope
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ImpactError {
+  ComparisonRejected(CompareError)
+  ImpactDisagreement
+}
+
+#derive(Eq, @debug.Debug)
+pub struct ImpactScope {
+  names : Int32
+  totals : RequestTotals
+  lost : Witness?
+  gained : Witness?
+  by_size : ReadOnlyArray[SizeImpact]
 }
 
 #derive(Eq, @debug.Debug)
@@ -129,6 +155,13 @@ pub(all) enum RequestError {
 }
 
 #derive(Eq, @debug.Debug)
+pub struct RequestTotals {
+  kept : @bigint.BigInt
+  lost : @bigint.BigInt
+  gained : @bigint.BigInt
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Restoration {
   NoDestination
   Minimum(Plan)
@@ -157,6 +190,18 @@ pub(all) enum Semantics {
 pub(all) enum Side {
   Before
   After
+}
+
+#derive(Eq, @debug.Debug)
+pub struct SizeImpact {
+  size : Int32
+  possible : @bigint.BigInt
+  kept : @bigint.BigInt
+  lost : @bigint.BigInt
+  gained : @bigint.BigInt
+  neither : @bigint.BigInt
+  lost_example : ReadOnlyArray[String]?
+  gained_example : ReadOnlyArray[String]?
 }
 
 #derive(Eq, @debug.Debug)

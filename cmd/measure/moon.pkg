@@ -1,6 +1,7 @@
 import {
   "Dreamt-Deer-Waking-Fish/batchwitness",
   "moonbitlang/core/bench",
+  "moonbitlang/core/bigint",
 }
 
 pkgtype(kind: "executable")

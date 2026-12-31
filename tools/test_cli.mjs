@@ -158,6 +158,7 @@ assert.equal(help.stderr, '')
 cases++
 const sandbox = mkdtempSync(join(cwd, '_build', 'cli-checks-'))
 const entry = join(sandbox, 'tools', 'batchwitness.mjs')
+const contract = join(sandbox, 'tools', 'audit_contract.mjs')
 const dir = join(sandbox, '_build', 'js', 'release', 'build', 'bridge')
 const bridge = join(dir, 'bridge.js')
 const mock = text => writeFileSync(bridge,
@@ -167,6 +168,13 @@ mkdirSync(dir, { recursive: true })
 copyFileSync(join(cwd, 'tools', 'batchwitness.mjs'), entry)
 try {
   check(['-'], sample, 3, 'build_required', sandbox)
+  mock(JSON.stringify(file))
+  check(['-'], sample, 3, 'engine_error', sandbox)
+  copyFileSync(join(cwd, 'tools', 'audit_contract.mjs'), contract)
+  unlinkSync(bridge)
+  check(['-'], sample, 3, 'build_required', sandbox)
+  writeFileSync(bridge, "import './missing-dependency.mjs'")
+  check(['-'], sample, 3, 'engine_error', sandbox)
   const source = join(sandbox, '-')
   const outside = spawnSync(process.execPath, [join(cwd,'tools','batchwitness.mjs'), '-'],
     {cwd: sandbox, input: sample, encoding:'utf8', timeout:30000})
@@ -179,7 +187,7 @@ try {
     check([sandbox], '', 2, 'read_error')
     // Close the consumer side before the audit process produces output.
     writeFileSync(source, JSON.stringify({...m,before:[longRow('a',4096,88)],after:[{id:'b',items:[]}]}))
-    for (const flags of [[],['--fail-on-loss']]) {
+    for (const flags of [[],['--fail-on-loss'],['--impact'],['--fail-on-loss','--impact']]) {
       const broken = spawn(process.execPath, ['tools/batchwitness.mjs',...flags,source],
         { cwd, stdio:['ignore','pipe','pipe'], timeout:30000 })
       let stderr = ''
@@ -198,7 +206,7 @@ try {
   writeFileSync(bridge, 'export const wireBudget=()=>3145728;export const audit=x=>x===' +
     JSON.stringify(sample) + '?' + JSON.stringify(JSON.stringify(file)) + ':""')
   try {
-    for (const literal of ['--help', '--fail-on-loss', '--']) {
+    for (const literal of ['--help', '--fail-on-loss', '--', '--impact']) {
       const path = join(sandbox, literal)
       writeFileSync(path, sample)
       try {
@@ -259,7 +267,7 @@ try {
   check(['-'], sample, 3, 'engine_error', sandbox)
 } finally {
   // Only the temporary files and empty directories owned by this one test.
-  for (const name of [entry, bridge]) {
+  for (const name of [entry, contract, bridge]) {
     try { unlinkSync(name) } catch (e) { if (e.code !== 'ENOENT') throw e }
   }
   for (const name of ['tools', '_build/js/release/build/bridge', '_build/js/release/build',

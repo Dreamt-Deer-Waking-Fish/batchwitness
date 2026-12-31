@@ -6,14 +6,15 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>BatchWitness · 同行检查</title>
+<title>BatchWitness · 组合兼容性</title>
 <style>/* STYLES */</style>
 </head>
 <body>
 <header class="bar"><div class="wrap nav">
   <div class="wordmark"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36">
-    <rect width="36" height="36" rx="9" fill="#153f35"/>
-    <path stroke="#d2f77e" stroke-width="4.5" d="M7 10h5m3 0h14M7 18h13m3 0h6M7 26h22"/>
+    <rect width="36" height="36" rx="9" fill="#103e35"/>
+    <path fill="#d2f77e" d="M7 7h6v6H7zm8 0h6v6h-6zm0 8h6v6h-6zm8 0h6v6h-6zM7 23h6v6H7zm16 0h6v6h-6z"/>
+    <path fill="#638a77" d="M23 7h6v6h-6zM7 15h6v6H7zm8 8h6v6h-6z"/>
   </svg> BatchWitness</div>
   <div class="local"><i></i><span id="offline"></span></div>
   <div class="actions"><button id="language">English</button><button id="open"></button><button id="export" class="dark"></button></div>
@@ -21,24 +22,69 @@
 <main class="wrap">
   <section class="intro">
     <div><span class="eyebrow" id="kicker"></span><h1 id="title">BatchWitness</h1><p id="summary">Build the JS release, run node tools/build_demo.mjs and open _build/batchwitness.html with JavaScript enabled.</p></div>
-    <div class="choice"><label for="case" id="caseLabel"></label><select id="case"></select></div>
+    <div id="quickProof"></div>
   </section>
-  <section class="scope">
-    <div><strong id="scopeTitle"></strong><span id="scopeBody"></span></div>
+  <section class="scope" aria-labelledby="caseLabel">
+    <div class="stories">
+      <button id="startCase" data-case="first"></button>
+      <button id="runnerCase" data-case="runner-day"></button>
+      <button id="wheelCase" data-case="wheel-broad"></button>
+    </div>
+    <div class="choice"><label for="case" class="sr" id="caseLabel"></label><select id="case"></select></div>
     <div class="row"><button id="flip"></button><button id="reset"></button></div>
   </section>
-  <div id="notice" role="status" hidden></div>
+  <div id="notice" role="status" hidden><span id="noticeText"></span> <button id="acknowledge" class="quiet" hidden></button></div>
+  <section class="impact" id="impact" aria-labelledby="impactHeading">
+    <div class="controls">
+      <div class="scopeSwitch" role="group" aria-labelledby="impactHeading">
+        <h2 id="impactHeading"></h2>
+        <div class="segmented"><button id="fullSet"></button><button id="onlyShared"></button></div>
+      </div>
+      <div class="sizing">
+        <span id="sizeLabel"></span>
+        <div id="sizes" role="group" aria-labelledby="sizeLabel"></div>
+      </div>
+    </div>
+    <div id="impactLive" class="sr" aria-live="polite" aria-atomic="true"></div>
+    <div class="ledger">
+      <div class="available">
+        <div class="population"><span id="possibleLabel"></span> <strong id="possible"></strong></div>
+        <div class="movement">
+          <div><span id="fromLabel"></span><strong id="fromCount"></strong></div>
+          <svg viewBox="0 0 35 20" aria-hidden="true" width="35" height="20"><path stroke="currentColor" fill="none" stroke-width="2" d="M1 10h31M24 2l8 8-8 8"/></svg>
+          <div><span id="toLabel"></span><strong id="toCount"></strong></div>
+        </div>
+      </div>
+      <div class="outcomes">
+        <div class="stat kept"><span id="keptLabel"></span><strong id="keptCount"></strong><small id="keptSub"></small></div>
+        <button class="stat lost" id="showLost" aria-controls="query">
+          <span id="lostLabel"></span><strong id="lostCount"></strong><small id="lostSub"></small>
+        </button>
+        <button class="stat gained" id="showGained" aria-controls="query">
+          <span id="gainedLabel"></span><strong id="gainedCount"></strong><small id="gainedSub"></small>
+        </button>
+        <div class="stat neither"><span id="neitherLabel"></span><strong id="neitherCount"></strong><small id="neitherSub"></small></div>
+      </div>
+    </div>
+    <div class="endcap"><span id="impactNote"></span><button id="saveImpact"></button></div>
+    <details id="totals"><summary id="totalTitle"></summary>
+      <p id="totalHelp"></p>
+      <dl id="totalValues"></dl>
+    </details>
+  </section>
+  <div class="source"><strong id="scopeTitle"></strong> <span id="scopeBody"></span></div>
   <section class="workspace">
-    <div class="panel interactive">
-      <div class="head"><h2 id="question"></h2><button class="quiet" id="clear"></button></div>
+    <div class="panel interactive" id="query" tabindex="-1" aria-labelledby="question">
+      <div class="head"><h2 id="question"></h2><div class="row"><button class="quiet" id="backSize"></button><button class="quiet" id="clear"></button></div></div>
+      <div id="selectedKind"></div>
       <div id="selected" class="chips"></div>
-      <div id="chooser">
-        <label for="find" id="findLabel"></label>
-        <input id="find" type="search" autocomplete="off" spellcheck="false">
+      <details id="chooser">
+        <summary id="findLabel"></summary>
+        <input id="find" aria-labelledby="findLabel" type="search" autocomplete="off" spellcheck="false">
         <span class="muted" id="count"></span>
         <div id="available" class="chips"></div>
         <button id="more" class="quiet"></button>
-      </div>
+      </details>
       <p id="hint" class="muted"></p>
       <div id="answer" role="status" aria-live="polite"></div>
       <div class="matrix" id="matrix"></div>
@@ -61,7 +107,13 @@
     <summary id="rawTitle"></summary><div class="row" id="rawNav"></div>
     <pre id="raw" tabindex="0"></pre>
   </details></section>
-  <footer><span id="foot"></span><span id="hash"></span></footer>
+  <footer>
+    <span id="foot"></span><span id="hash"></span>
+    <details id="licenses">
+      <summary id="credits"></summary>
+      <pre lang="en" tabindex="0">/* NOTICES */</pre>
+    </details>
+  </footer>
 </main>
 <dialog id="editor">
   <div class="head"><h2 id="editTitle"></h2><button id="close"></button></div>

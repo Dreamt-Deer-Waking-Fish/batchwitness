@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(*args, collect=False):
     print("+", " ".join(args), flush=True)
-    p = subprocess.run(args, cwd=ROOT, timeout=300, check=True,
+    p = subprocess.run(args, cwd=ROOT, timeout=900, check=True,
                        stdout=subprocess.PIPE if collect else None)
     return p.stdout
 
@@ -85,6 +85,7 @@ def main():
     if any(not same_report(r, expected) for r in reports) or expected["relation"] != "reduced":
         raise SystemExit("The demo does not match the first fixture.")
     run("node", "tools/test_cli.mjs")
+    run("node", "tools/test_impact.mjs")
     run(sys.executable, "-B", "tools/test_extract.py")
     run(sys.executable, "-B", "tools/check_examples.py")
     run(sys.executable, "-B", "tools/cross_backend.py", "--with-demo")

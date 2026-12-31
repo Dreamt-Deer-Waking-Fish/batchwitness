@@ -95,7 +95,7 @@ def main():
         env = dict(os.environ)
         env.pop("PYTHONPATH", None)
         subprocess.run([sys.executable, "-B", "tools/verify.py"], cwd=library,
-                       check=True, env=env, timeout=720)
+                       check=True, env=env, timeout=1800)
         # Each backend gets its own untouched dependency and consumer project.
         for backend in ("wasm-gc", "js"):
             workspace = tmp / ("workspace-" + backend)
