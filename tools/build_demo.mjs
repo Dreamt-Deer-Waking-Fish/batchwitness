@@ -4,7 +4,13 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 const file = key => new URL('../' + key, import.meta.url)
 const read = key => readFileSync(file(key), 'utf8').replaceAll('\r\n','\n')
-const bridge = read('_build/js/release/build/bridge/bridge.js')
+// MoonBit currently emits equivalent exponent literals with platform-specific
+// zero padding. Canonicalize that harmless spelling before hashing and
+// embedding the bridge so the public artifact is reproducible across hosts.
+const bridge = read('_build/js/release/build/bridge/bridge.js').replace(
+  /\b(\d+(?:\.\d+)?[eE][+-])0+(\d+)\b/g,
+  (_, prefix, exponent) => prefix + String(Number(exponent))
+)
 const digest = createHash('sha256').update(bridge).digest('hex')
 const footer = /\bexport\s*\{([^}]+)\}\s*;?\s*$/.exec(bridge)
 if (!footer || /^\s*(?:import|export)\b/m.test(bridge.slice(0,footer.index))) {
